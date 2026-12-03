@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {draftAction,cropAction} from './policy.mjs';
+const d={userGesture:true,targetCount:1,sameTarget:true,editable:true,composing:false,empty:true};
+const c={cancelled:false,sameTab:true,currentCapture:true,cropped:true,previewed:true,confirmed:true,sameProvider:true,authorized:true};
+test('explicit empty target and confirmed cropped preview',()=>{assert.equal(draftAction(d),'offer-insert');assert.equal(cropAction(c),'ready-for-cropped-request');});
+for(const key of Object.keys(d)) test('draft rejects missing '+key,()=>{const x={...d};delete x[key];assert.notEqual(draftAction(x),'offer-insert');});
+for(const key of Object.keys(c)) test('crop rejects missing '+key,()=>{const x={...c};delete x[key];assert.notEqual(cropAction(x),'ready-for-cropped-request');});
+test('do not overwrite, disturb IME or guess a target',()=>{assert.equal(draftAction({...d,empty:false}),'preserve-draft');assert.equal(draftAction({...d,composing:true}),'preserve-draft');assert.equal(draftAction({...d,targetCount:2}),'stop');});
+test('cancel, changed tab or provider invalidates approval',()=>{assert.equal(cropAction({...c,cancelled:true}),'discard');assert.equal(cropAction({...c,sameTab:false}),'discard');assert.equal(cropAction({...c,sameProvider:false}),'no-request');});
