@@ -1,0 +1,1 @@
+const wbHistory=[{en:'Will Wang Zixuan be walking the red carpet at the iQiyi Scream Night on December 5?',zh:'王子璇会在12月5日的爱奇艺尖叫之夜走红毯吗？'},{en:'Can’t wait for December 5 — the all-star arrival lineup sounds like fun.',zh:'期待12月5日，全明星花式登场的阵容感觉会很有意思。'},{en:'Does the studio plan to release more behind-the-scenes clips from this shoot?',zh:'工作室之后会放出更多幕后花絮吗？'}];
