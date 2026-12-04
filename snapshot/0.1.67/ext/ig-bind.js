@@ -1,0 +1,2 @@
+async function igDigest(url,text){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([url,text])))),n=>n.toString(16).padStart(2,'0')).join('')}
+async function igAccept(url,row,hash){return /^https:\/\/(?:www\.)?instagram\.com\/(?:[\w.]{1,30}\/)?p\/[\w-]+\/?(?:[?#].*)?$/.test(url)&&row?.code==='CANDIDATE'&&row.cut===false&&typeof row.text==='string'&&row.text.trim().length>0&&/(?:^| )META_TEXT_MATCH$/.test(row.counts||'')&&await igDigest(url,row.text)===hash}

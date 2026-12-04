@@ -1,0 +1,1 @@
+async function wbHash(url,r){if(!/^https:\/\/(?:www\.)?weibo\.com\/\d+\/[a-zA-Z0-9]+\/?(?:[?#].*)?$/.test(url)||r?.code!=='CANDIDATE'||typeof r.text!=='string'||!r.text.trim()||r.text.length>3000)return null;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([url,r.text])))),n=>n.toString(16).padStart(2,'0')).join('')}

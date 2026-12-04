@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>本地裁切候选模块</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f6f8;
+      --panel: #fff;
+      --text: #18212b;
+      --muted: #5b6773;
+      --line: #d7dee6;
+      --accent: #1565c0;
+      --danger: #a33a2b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #20252b;
+        --panel: #2a3037;
+        --text: #edf2f7;
+        --muted: #b9c2cc;
+        --line: #47525e;
+        --accent: #8ab4f8;
+        --danger: #ff9f90;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(1100px, 100%); margin: 0 auto; padding: 20px; }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; }
+    h2 { margin: 0 0 8px; font-size: 1rem; }
+    p { margin: 6px 0; }
+    .notice {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      background: color-mix(in srgb, var(--panel) 82%, transparent);
+    }
+    .toolbar, .card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel);
+      padding: 14px;
+    }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+    button {
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 7px 12px;
+      color: #fff;
+      background: var(--accent);
+      cursor: pointer;
+      font: inherit;
+    }
+    button.secondary { color: var(--accent); background: transparent; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .status { color: var(--muted); min-height: 1.5em; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 34%); gap: 16px; }
+    .canvas-wrap {
+      position: relative;
+      min-height: 260px;
+      display: grid;
+      place-items: center;
+      overflow: auto;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      background: repeating-conic-gradient(#eef1f4 0 25%, #fff 0 50%) 50% / 18px 18px;
+    }
+    #sourceCanvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .preview-wrap {
+      display: grid;
+      place-items: center;
+      min-height: 180px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: repeating-conic-gradient(#eef1f4 0 25%, #fff 0 50%) 50% / 18px 18px;
+    }
+    #previewCanvas { display: block; max-width: 100%; height: auto; }
+    .hint { color: var(--muted); font-size: .92rem; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    @media (max-width: 720px) { main { padding: 12px; } .workspace { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>本地裁切测试</h1>
+    <p class="notice">这是独立静态候选模块：不需要浏览器截图权限，不读取实际活动标签页，也不是付费视觉功能。图像只在本页内生成和处理，零外发。</p>
+
+    <div class="toolbar" aria-label="操作">
+      <button id="generateButton" type="button">生成合成测试图</button>
+      <button id="cancelButton" class="secondary" type="button" disabled>取消选区</button>
+      <span id="status" class="status" role="status" aria-live="polite">请点击“生成合成测试图”。</span>
+    </div>
+
+    <div class="workspace">
+      <section class="card" aria-labelledby="sourceHeading">
+        <h2 id="sourceHeading">合成图与选区</h2>
+        <p class="hint">生成后在图上按住并拖动以选择裁切区域；触摸屏同样支持拖动。</p>
+        <div class="canvas-wrap">
+          <canvas id="sourceCanvas" width="1" height="1" aria-label="合成测试图，可拖动选择区域"></canvas>
+          <span id="canvasEmpty" class="hint">尚未生成图像</span>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="previewHeading">
+        <h2 id="previewHeading">本地裁切预览</h2>
+        <div class="preview-wrap">
+          <canvas id="previewCanvas" width="1" height="1" aria-label="裁切预览"></canvas>
+          <span id="previewEmpty" class="hint">拖动选区后显示预览</span>
+        </div>
+        <p id="selectionInfo" class="hint" aria-live="polite">未选择区域</p>
+      </section>
+    </div>
+  </main>
+  <script src="crop.js" defer></script>
+</body>
+</html>

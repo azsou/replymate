@@ -1,0 +1,1 @@
+document.querySelector('[contenteditable]').addEventListener('paste',e=>{e.preventDefault();e.currentTarget.textContent=e.clipboardData.getData('text/plain');});document.querySelectorAll('a').forEach(a=>a.onclick=e=>e.preventDefault());
