@@ -1,0 +1,28 @@
+name: ReplyMate Chromium smoke
+on:
+  pull_request:
+    paths: ['qa/browser/**', '.github/workflows/replymate-browser-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Fetch tested head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$SHA" > "$RUNNER_TEMP/source.tgz"
+          tar -xzf "$RUNNER_TEMP/source.tgz" --strip-components=1
+      - name: Build previously tested extension
+        run: python3 product/0.1.80/build.py "$RUNNER_TEMP/candidate"
+      - name: Install pinned Playwright and its Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
+          "$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise extension pages with a temporary offline browser profile
+        run: NODE_PATH="$RUNNER_TEMP/browser-tools/node_modules" node qa/browser/smoke.cjs "$RUNNER_TEMP/candidate/ext"
