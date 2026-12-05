@@ -20,4 +20,5 @@ module.exports=async function practicePanel(page,id){
   await press('上一批');assert.deepEqual((await state()).rows,first.rows);assert.match((await state()).text,/自然/);assert.equal(await draft.innerText(),'');console.log('PASS 17: previous batch restores all three original bilingual pairs');
   await press('两句练习（仅本地）');await press('逐句');const second=()=>press('只插入这一句',{firstCard:true,count:2,index:1});await draft.click();await draft.fill('保留');await second();assert.equal(await draft.innerText(),'保留');assert.match((await state()).text,/未写入/);console.log('PASS 18: trusted sentence click preserves nonempty draft');
   await draft.fill('');await draft.click();await second();await page.waitForFunction(()=>chrome.dom.openOrClosedShadowRoot(document.querySelector('#rm-local-m1-panel')).querySelector('section').innerText.includes('文字读回一致'));assert.equal(await draft.innerText(),'What comes next?');await second();assert.equal(await draft.innerText(),'What comes next?');console.log('PASS 19: only the selected second sentence is inserted once');
+  await require('./panel-search.cjs')(page,host,draft,press);
 };
