@@ -17,4 +17,5 @@ module.exports=async function panelSearch(page,host,draft,press){
   await click(checkbox);await wait(({s})=>{const area=s.querySelector('input[type=search]').parentElement;return area.querySelector('input[type=checkbox]').checked&&area.innerText.includes('无匹配记录。')&&!area.querySelector('.rm-card')});console.log('PASS 21: favorites filter hides the unstarred history match');
   await page.keyboard.press('Escape');await wait(({s})=>{const q=s.querySelector('input[type=search]');return q.value==='主意'&&s.getRootNode().activeElement===q&&q.parentElement.querySelector('input[type=checkbox]').checked&&!q.parentElement.innerText.includes('无匹配记录。')});console.log('PASS 22: Escape from the checkbox preserves the query and returns focus');
   await page.keyboard.press('Enter');await wait(found,{first});assert.equal(await section.evaluate(s=>s.querySelector('input[type=checkbox]').checked),false);assert.equal(await draft.innerText(),'What comes next?');console.log('PASS 23: Enter restores all-history result without editing the draft');
+  await require('./popup-entry.cjs')(page);
 };
