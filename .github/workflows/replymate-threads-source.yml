@@ -1,0 +1,75 @@
+name: ReplyMate local library summary acceptance
+on:
+  pull_request:
+    paths: ['product/0.1.95/**', '.github/workflows/replymate-threads-source.yml']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Fetch tested head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$SHA" > "$RUNNER_TEMP/source.tgz"
+          tar -xzf "$RUNNER_TEMP/source.tgz" --strip-components=1
+      - name: Build previously tested extension
+        run: python3 product/0.1.95/build.py "$RUNNER_TEMP/candidate"
+      - name: Run candidate unit suite
+        run: |
+          docker run --rm --network none -v "$RUNNER_TEMP/candidate:/src:ro" -w /src node:22.23.4-bookworm-slim sh -ec 'node --test *.cjs >/tmp/result; tail -10 /tmp/result; grep -qx "# pass 676" /tmp/result; grep -qx "# skipped 0" /tmp/result'
+      - name: Start setup timer and identify runner
+        shell: bash
+        run: |
+          echo "SETUP_START=$(date +%s)" >> "$GITHUB_ENV"
+          echo "RUNNER_IMAGE=${ImageVersion:-unknown}" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/rm-pw-browsers" >> "$GITHUB_ENV"
+      - name: Install fixed Playwright package
+        run: npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
+      - name: Restore exact Chromium distribution only
+        id: pwcache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: ${{ runner.temp }}/rm-pw-browsers
+          key: rm-pw-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.RUNNER_IMAGE }}-chromium-1.58.2
+      - name: Install system libraries and ensure Chromium is available
+        run: '"$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Report setup measurement
+        env:
+          CACHE_HIT: ${{ steps.pwcache.outputs.cache-hit }}
+        run: |
+          echo "Chromium cache-hit=${CACHE_HIT:-false} setup-seconds=$(($(date +%s)-SETUP_START)) image=$RUNNER_IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run isolated Chromium lanes on the same candidate
+        env:
+          RM_EXPECTED_VERSION: '0.1.95'
+          NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
+        run: |
+          set -eu
+          node qa/browser/batch.cjs "$RUNNER_TEMP/candidate/ext" > "$RUNNER_TEMP/baseline.log" 2>&1 & baseline=$!
+          node product/0.1.95/browser-threads-source.cjs "$RUNNER_TEMP/candidate/ext" > "$RUNNER_TEMP/filtered.log" 2>&1 & filtered=$!
+          rc=0
+          wait "$baseline" || rc=1
+          wait "$filtered" || rc=1
+          cat "$RUNNER_TEMP/baseline.log" "$RUNNER_TEMP/filtered.log"
+          grep -Fxq 'BATCH PASS: 29 + 8 verified checks' "$RUNNER_TEMP/baseline.log" || rc=1
+          grep -Fxq 'PASS: filtered JSON, no second download, clear-all guard and both original rows restored' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: layouts persist and empty states distinguish favorites, history and no matches' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: selected-only download, cancel, select all and scope reset' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: optional four-step guide, privacy return, dismissal and focus' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: guide links to practice draft and actual settings without mutating saved rows or opt-in' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: real local counts, filter invariant, unstar and undo' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: history-only scope, safe clear and exact selected JSON' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: restar respects opt-out, preserves IDs/order and persists after reload' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: exact English pasted from two library rows without changing saved state' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: bulk English pasted in displayed order; filtering resets selection without changing clipboard or saved rows' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: library tabs expose selection, wrap focus, support Home/End and leave search alone' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: offline X confirmation preview follows tone and reviewed text without requests' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: XHS and Weibo previews use verified text, clear on pagehide and make zero HTTP requests' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: Threads and Instagram verified text previews clear on pagehide without HTTP requests' "$RUNNER_TEMP/filtered.log" || rc=1
+          grep -Fxq 'PASS: Threads source navigation and closure invalidate the open review without HTTP requests' "$RUNNER_TEMP/filtered.log" || rc=1
+          exit "$rc"
