@@ -1,0 +1,2 @@
+const t=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+for(const [flags,expected] of [[[], null], [[true], [1, 1, 0]], [[false], [1, 0, 1]], [[true, false, true], [3, 2, 1]], [[false, false], [2, 0, 2]], [[true, true], [2, 2, 0]]])t('local counts '+JSON.stringify(flags),()=>{const c={};vm.runInNewContext(fs.readFileSync('ext/library-summary.js','utf8'),c);const rows=Object.freeze(flags.map(star=>Object.freeze({star})));a.deepEqual(JSON.parse(JSON.stringify(c.rmLibrarySummary(rows))),expected)});
