@@ -50,32 +50,54 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
         run: |
           set -eu
-          node qa/browser/batch.cjs "$RUNNER_TEMP/candidate/ext" > "$RUNNER_TEMP/baseline.log" 2>&1 & baseline=$!
-          node product/0.1.101/browser-ig-open-recheck.cjs "$RUNNER_TEMP/candidate/ext" > "$RUNNER_TEMP/filtered.log" 2>&1 & filtered=$!
+          node qa/browser/batch.cjs "$RUNNER_TEMP/candidate/ext" > "$RUNNER_TEMP/baseline.log" 2>&1 & pid_baseline=$!
+          node product/0.1.101/browser-ig-open-recheck.cjs "$RUNNER_TEMP/candidate/ext" regression > "$RUNNER_TEMP/regression.log" 2>&1 & pid_regression=$!
+          node product/0.1.101/browser-ig-open-recheck.cjs "$RUNNER_TEMP/candidate/ext" xhs > "$RUNNER_TEMP/xhs.log" 2>&1 & pid_xhs=$!
+          node product/0.1.101/browser-ig-open-recheck.cjs "$RUNNER_TEMP/candidate/ext" wb > "$RUNNER_TEMP/wb.log" 2>&1 & pid_wb=$!
+          node product/0.1.101/browser-ig-open-recheck.cjs "$RUNNER_TEMP/candidate/ext" ig > "$RUNNER_TEMP/ig.log" 2>&1 & pid_ig=$!
           rc=0
-          wait "$baseline" || rc=1
-          wait "$filtered" || rc=1
-          cat "$RUNNER_TEMP/baseline.log" "$RUNNER_TEMP/filtered.log"
-          grep -Fxq 'BATCH PASS: 29 + 8 verified checks' "$RUNNER_TEMP/baseline.log" || rc=1
-          grep -Fxq 'PASS: filtered JSON, no second download, clear-all guard and both original rows restored' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: layouts persist and empty states distinguish favorites, history and no matches' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: selected-only download, cancel, select all and scope reset' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: optional four-step guide, privacy return, dismissal and focus' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: guide links to practice draft and actual settings without mutating saved rows or opt-in' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: real local counts, filter invariant, unstar and undo' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: history-only scope, safe clear and exact selected JSON' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: restar respects opt-out, preserves IDs/order and persists after reload' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: exact English pasted from two library rows without changing saved state' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: bulk English pasted in displayed order; filtering resets selection without changing clipboard or saved rows' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: library tabs expose selection, wrap focus, support Home/End and leave search alone' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: offline X confirmation preview follows tone and reviewed text without requests' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: XHS and Weibo previews use verified text, clear on pagehide and make zero HTTP requests' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: Threads and Instagram verified text previews clear on pagehide without HTTP requests' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: Threads source navigation and closure invalidate the open review without HTTP requests' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: X source navigation, reload and closure clear the open text and OCR preview without requests' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: all nine source-tab events revoke checked consent and clear the open preview without HTTP requests' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: Instagram partial caption stays local until explicit full reread and verification' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: Threads same-URL edit blocks confirmation until explicit reread and fresh verification' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: XHS title edit and Weibo text edit block stale confirmation until explicitly reread' "$RUNNER_TEMP/filtered.log" || rc=1
-          grep -Fxq 'PASS: Instagram changed or partial caption blocks open after verification until fresh full reread' "$RUNNER_TEMP/filtered.log" || rc=1
+          wait "$pid_baseline" || rc=1
+          echo "::group::baseline"
+          cat "$RUNNER_TEMP/baseline.log"
+          echo "::endgroup::"
+          grep -Fxq 'BATCH PASS: 29 + 8 verified checks' "$RUNNER_TEMP/baseline.log" || { echo 'Missing baseline: BATCH PASS: 29 + 8 verified checks'; rc=1; }
+          wait "$pid_regression" || rc=1
+          echo "::group::regression"
+          cat "$RUNNER_TEMP/regression.log"
+          echo "::endgroup::"
+          grep -Fxq 'PASS: filtered JSON, no second download, clear-all guard and both original rows restored' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: filtered JSON, no second download, clear-all guard and both original rows restored'; rc=1; }
+          grep -Fxq 'PASS: layouts persist and empty states distinguish favorites, history and no matches' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: layouts persist and empty states distinguish favorites, history and no matches'; rc=1; }
+          grep -Fxq 'PASS: selected-only download, cancel, select all and scope reset' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: selected-only download, cancel, select all and scope reset'; rc=1; }
+          grep -Fxq 'PASS: optional four-step guide, privacy return, dismissal and focus' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: optional four-step guide, privacy return, dismissal and focus'; rc=1; }
+          grep -Fxq 'PASS: guide links to practice draft and actual settings without mutating saved rows or opt-in' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: guide links to practice draft and actual settings without mutating saved rows or opt-in'; rc=1; }
+          grep -Fxq 'PASS: real local counts, filter invariant, unstar and undo' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: real local counts, filter invariant, unstar and undo'; rc=1; }
+          grep -Fxq 'PASS: history-only scope, safe clear and exact selected JSON' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: history-only scope, safe clear and exact selected JSON'; rc=1; }
+          grep -Fxq 'PASS: restar respects opt-out, preserves IDs/order and persists after reload' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: restar respects opt-out, preserves IDs/order and persists after reload'; rc=1; }
+          grep -Fxq 'PASS: exact English pasted from two library rows without changing saved state' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: exact English pasted from two library rows without changing saved state'; rc=1; }
+          grep -Fxq 'PASS: bulk English pasted in displayed order; filtering resets selection without changing clipboard or saved rows' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: bulk English pasted in displayed order; filtering resets selection without changing clipboard or saved rows'; rc=1; }
+          grep -Fxq 'PASS: library tabs expose selection, wrap focus, support Home/End and leave search alone' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: library tabs expose selection, wrap focus, support Home/End and leave search alone'; rc=1; }
+          grep -Fxq 'PASS: offline X confirmation preview follows tone and reviewed text without requests' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: offline X confirmation preview follows tone and reviewed text without requests'; rc=1; }
+          grep -Fxq 'PASS: XHS and Weibo previews use verified text, clear on pagehide and make zero HTTP requests' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: XHS and Weibo previews use verified text, clear on pagehide and make zero HTTP requests'; rc=1; }
+          grep -Fxq 'PASS: Threads and Instagram verified text previews clear on pagehide without HTTP requests' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: Threads and Instagram verified text previews clear on pagehide without HTTP requests'; rc=1; }
+          grep -Fxq 'PASS: Threads source navigation and closure invalidate the open review without HTTP requests' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: Threads source navigation and closure invalidate the open review without HTTP requests'; rc=1; }
+          grep -Fxq 'PASS: X source navigation, reload and closure clear the open text and OCR preview without requests' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: X source navigation, reload and closure clear the open text and OCR preview without requests'; rc=1; }
+          grep -Fxq 'PASS: all nine source-tab events revoke checked consent and clear the open preview without HTTP requests' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: all nine source-tab events revoke checked consent and clear the open preview without HTTP requests'; rc=1; }
+          grep -Fxq 'PASS: Instagram partial caption stays local until explicit full reread and verification' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: Instagram partial caption stays local until explicit full reread and verification'; rc=1; }
+          grep -Fxq 'PASS: Threads same-URL edit blocks confirmation until explicit reread and fresh verification' "$RUNNER_TEMP/regression.log" || { echo 'Missing regression: PASS: Threads same-URL edit blocks confirmation until explicit reread and fresh verification'; rc=1; }
+          wait "$pid_xhs" || rc=1
+          echo "::group::xhs"
+          cat "$RUNNER_TEMP/xhs.log"
+          echo "::endgroup::"
+          grep -Fxq 'PASS: isolated xhs stale confirmation and fresh reread' "$RUNNER_TEMP/xhs.log" || { echo 'Missing xhs: PASS: isolated xhs stale confirmation and fresh reread'; rc=1; }
+          wait "$pid_wb" || rc=1
+          echo "::group::wb"
+          cat "$RUNNER_TEMP/wb.log"
+          echo "::endgroup::"
+          grep -Fxq 'PASS: isolated wb stale confirmation and fresh reread' "$RUNNER_TEMP/wb.log" || { echo 'Missing wb: PASS: isolated wb stale confirmation and fresh reread'; rc=1; }
+          wait "$pid_ig" || rc=1
+          echo "::group::ig"
+          cat "$RUNNER_TEMP/ig.log"
+          echo "::endgroup::"
+          grep -Fxq 'PASS: isolated ig edited stale confirmation and fresh reread' "$RUNNER_TEMP/ig.log" || { echo 'Missing ig: PASS: isolated ig edited stale confirmation and fresh reread'; rc=1; }
+          grep -Fxq 'PASS: isolated ig partial stale confirmation and fresh reread' "$RUNNER_TEMP/ig.log" || { echo 'Missing ig: PASS: isolated ig partial stale confirmation and fresh reread'; rc=1; }
           exit "$rc"
