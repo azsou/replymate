@@ -1,0 +1,31 @@
+name: ReplyMate filtered export acceptance
+on:
+  pull_request:
+    paths: ['product/0.1.81/**', 'qa/browser/filtered-export.cjs', '.github/workflows/replymate-filtered-export.yml']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Fetch tested head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$SHA" > "$RUNNER_TEMP/source.tgz"
+          tar -xzf "$RUNNER_TEMP/source.tgz" --strip-components=1
+      - name: Build previously tested extension
+        run: python3 product/0.1.81/build.py "$RUNNER_TEMP/candidate"
+      - name: Run candidate unit suite
+        run: |
+          docker run --rm --network none -v "$RUNNER_TEMP/candidate:/src:ro" -w /src node:22.23.4-bookworm-slim sh -ec 'node --test *.cjs >/tmp/result; tail -10 /tmp/result; grep -qx "# pass 566" /tmp/result; grep -qx "# skipped 0" /tmp/result'
+      - name: Install pinned Playwright and its Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
+          "$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise extension pages with a temporary offline browser profile
+        run: NODE_PATH="$RUNNER_TEMP/browser-tools/node_modules" node qa/browser/filtered-export.cjs "$RUNNER_TEMP/candidate/ext"
