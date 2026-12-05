@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   chromium:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'draft/qa-0.1.81-unified'
     strategy:
       fail-fast: true
       max-parallel: 1

@@ -1,7 +1,7 @@
 name: ReplyMate filtered export acceptance
 on:
   pull_request:
-    paths: ['product/0.1.81/**', 'qa/browser/filtered-export.cjs', '.github/workflows/replymate-filtered-export.yml']
+    paths: ['product/0.1.81/**', 'qa/browser/**', '.github/workflows/replymate-browser-smoke.yml', '.github/workflows/replymate-filtered-export.yml']
 permissions:
   contents: read
 jobs:
@@ -23,9 +23,39 @@ jobs:
       - name: Run candidate unit suite
         run: |
           docker run --rm --network none -v "$RUNNER_TEMP/candidate:/src:ro" -w /src node:22.23.4-bookworm-slim sh -ec 'node --test *.cjs >/tmp/result; tail -10 /tmp/result; grep -qx "# pass 566" /tmp/result; grep -qx "# skipped 0" /tmp/result'
-      - name: Install pinned Playwright and its Chromium
+      - name: Start setup timer and identify runner
+        shell: bash
         run: |
-          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
-          "$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Exercise extension pages with a temporary offline browser profile
-        run: NODE_PATH="$RUNNER_TEMP/browser-tools/node_modules" node qa/browser/filtered-export.cjs "$RUNNER_TEMP/candidate/ext"
+          echo "SETUP_START=$(date +%s)" >> "$GITHUB_ENV"
+          echo "RUNNER_IMAGE=${ImageVersion:-unknown}" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/rm-pw-browsers" >> "$GITHUB_ENV"
+      - name: Install fixed Playwright package
+        run: npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
+      - name: Restore exact Chromium distribution only
+        id: pwcache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: ${{ runner.temp }}/rm-pw-browsers
+          key: rm-pw-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.RUNNER_IMAGE }}-chromium-1.58.2
+      - name: Install system libraries and ensure Chromium is available
+        run: '"$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Report setup measurement
+        env:
+          CACHE_HIT: ${{ steps.pwcache.outputs.cache-hit }}
+        run: |
+          echo "Chromium cache-hit=${CACHE_HIT:-false} setup-seconds=$(($(date +%s)-SETUP_START)) image=$RUNNER_IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run isolated Chromium lanes on the same candidate
+        env:
+          RM_EXPECTED_VERSION: '0.1.81'
+          NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
+        run: |
+          set -eu
+          node qa/browser/batch.cjs "$RUNNER_TEMP/candidate/ext" > "$RUNNER_TEMP/baseline.log" 2>&1 & baseline=$!
+          node qa/browser/filtered-export.cjs "$RUNNER_TEMP/candidate/ext" > "$RUNNER_TEMP/filtered.log" 2>&1 & filtered=$!
+          rc=0
+          wait "$baseline" || rc=1
+          wait "$filtered" || rc=1
+          cat "$RUNNER_TEMP/baseline.log" "$RUNNER_TEMP/filtered.log"
+          grep -Fxq 'BATCH PASS: 29 + 8 verified checks' "$RUNNER_TEMP/baseline.log" || rc=1
+          grep -Fxq 'PASS: filtered JSON, no second download, clear-all guard and both original rows restored' "$RUNNER_TEMP/filtered.log" || rc=1
+          exit "$rc"
