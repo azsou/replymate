@@ -14,7 +14,7 @@ function rmGuideState(n,action){
 }
 function rmGuideAction(step){
  if(step===3)return {href:'demo.html',label:'打开本地练习（新标签页）'};
- if(step===5)return {href:'library.html#enable',label:'管理本机保存设置（新标签页）'};
+ if(step===5)return {href:'library.html',label:'管理本机保存设置（新标签页）'};
  return null;
 }
 if(typeof document!=='undefined'){
