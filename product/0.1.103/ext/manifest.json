@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "ReplyMate · 本地验证版",
+  "version": "0.1.103",
+  "description": "在扩展确认页核对 X 单帖正文，手动请求一次 Atria-Dawn；不发布。",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://discovery-api.intern-ai.org.cn"
+  },
+  "optional_host_permissions": [
+    "https://discovery-api.intern-ai.org.cn/*"
+  ],
+  "background": {
+    "service_worker": "library-worker.js"
+  }
+}
