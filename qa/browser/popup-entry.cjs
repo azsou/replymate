@@ -29,4 +29,5 @@ module.exports = async function popupEntry(page) {
     assert.equal(await page.locator('[data-testid="tweetTextarea_0"]').innerText(),'What comes next?');
     console.log('PASS 26: library opens in the same extension, leaving the original practice draft unchanged');
   } finally {if(library)await library.close();await popup.close()}
+  await require('./panel-modes.cjs')(page);
 };
