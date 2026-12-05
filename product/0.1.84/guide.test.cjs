@@ -1,0 +1,2 @@
+const t=require('node:test'),a=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+for(const [label,n,action,want] of [['start',0,'open',1],['closed ignores next',0,'next',0],['clamp back',1,'back',1],['advance',2,'next',3],['back',3,'back',2],['skip',2,'exit',0],['finish',4,'next',0],['privacy only at four',3,'privacy',3],['privacy',4,'privacy',5],['return',5,'back',4]])t(label,()=>{const c={};vm.runInNewContext(fs.readFileSync('ext/guide.js','utf8'),c);a.equal(c.rmGuideState(n,action),want)});
