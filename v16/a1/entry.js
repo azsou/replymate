@@ -1,0 +1,1 @@
+'use strict';chrome.windows.getCurrent().then(w=>{const b=document.querySelector('#workspace');b.disabled=false;b.onclick=async()=>{try{await chrome.sidePanel.open({windowId:w.id});window.close()}catch{b.textContent='侧栏未打开，请检查浏览器支持。'}}}).catch(()=>{});
