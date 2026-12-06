@@ -1,0 +1,11 @@
+'use strict';
+const A=require('node:assert/strict'),path=require('node:path');
+(async()=>{const dir=path.resolve(process.argv[2]),ctx=await require('playwright').chromium.launchPersistentContext('',{channel:'chromium',offline:true,args:[`--disable-extensions-except=${dir}`,`--load-extension=${dir}`]});try{
+ const w=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker'),p=await ctx.newPage(),url=new URL('library.html',w.url()).href;
+ await p.goto(url);await p.locator('#summaryHint').filter({hasText:'还没有本机记录'}).waitFor();A.ok(await p.locator('#summaryCounts').isHidden());
+ const rows=['Alpha','Beta','Gamma'].map((en,i)=>({id:String(i),source:'x:1',en,zh:'例',star:i<2}));
+ await w.evaluate(async rows=>{const d=await db();await new Promise((ok,no)=>{const tx=d.transaction('library','readwrite');tx.objectStore('library').put({enabled:true,rows},1);tx.oncomplete=ok;tx.onabort=tx.onerror=no;});},rows);
+ await p.locator('#reload').click();await p.locator('#status').filter({hasText:'收藏 · 2 条'}).waitFor();const counts=p.locator('#summaryCounts dd');A.deepEqual(await counts.allTextContents(),['3','2','1']);
+ for(const width of [320,768]){await p.setViewportSize({width,height:640});A.equal(await p.locator('#summaryCounts').evaluate(e=>new Set([...e.children].map(c=>c.getBoundingClientRect().top)).size),1);A.equal(await p.locator('#pickCount').evaluate(e=>e.getClientRects().length),1);A.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+ await p.locator('#filter').fill('Alpha');await p.locator('#status').filter({hasText:'收藏 · 1 条'}).waitFor();A.deepEqual(await counts.allTextContents(),['3','2','1']);await p.locator('#jump-results').focus();await p.keyboard.press('Enter');A.equal(await p.evaluate(()=>document.activeElement.id),'lib-result-title');A.equal(await p.locator('#rows article').count(),1);await p.locator('#jump-filter').focus();await p.keyboard.press('Enter');A.equal(await p.evaluate(()=>document.activeElement.id),'filter');A.equal(await p.locator('#filter').inputValue(),'Alpha');A.equal(p.url(),url);await p.locator('#clearFilter').click();await p.locator('#status').filter({hasText:'收藏 · 2 条'}).waitFor();console.log('PASS UI2 library empty, totals, filtered results, narrow layout and keyboard jumps');
+ }finally{await ctx.close();}})().catch(e=>{console.error(e);process.exitCode=1});
