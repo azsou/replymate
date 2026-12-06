@@ -1,0 +1,3 @@
+'use strict';
+const good=[{en:'One idea.',zh:'一个想法。'},{en:'Another view.',zh:'另一种看法。'},{en:'A third option.',zh:'第三个选项。'}];const content=JSON.stringify({replies:good});const wrap=(text,finish='stop')=>({choices:[{finish_reason:finish,message:{content:text}}]});
+module.exports=[['BODY',null,'不是可读取的 JSON'],['OUTPUT_LIMIT',wrap(content,'length'),'被截断'],['NO_COMPLETE_ANSWER',{choices:[]},'没有返回完整答复'],['EMPTY',wrap(' '),'没有可读文字'],['FORMAT',wrap('NOT_FOR_DISPLAY'),'规定格式'],['COUNT',wrap(JSON.stringify({replies:good.slice(0,2)})),'规定的三条'],['PAIR',wrap(JSON.stringify({replies:[good[0],good[1],{en:'Example',zh:''}]})),'英文或中文'],['DUPLICATE',wrap(JSON.stringify({replies:[good[0],good[1],{en:'ONE IDEA!',zh:'同一想法。'}]})),'英文候选有重复'],['VALID',wrap(content),'PAIRS_OK']];
