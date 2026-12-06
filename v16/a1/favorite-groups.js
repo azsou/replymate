@@ -1,11 +1,24 @@
 // Names live on saved rows. No second database, migration or synthetic empty folders.
 function rmGroupAdd(s,req){
- const norm=x=>typeof x==='string'?x.normalize('NFKC').trim():'';
- const name=norm(req.name),ids=req.ids;
- if(!s.enabled||!name||[...name].length>32||/[-\u001f\u007f]/.test(name)||!Array.isArray(ids)||!ids.length||ids.length>500)return {ok:false};
+ const name=rmGroupName(req.name),ids=req.ids;
+ if(!s.enabled||!name||!Array.isArray(ids)||!ids.length||ids.length>500)return {ok:false};
  const wanted=new Set(ids),rows=s.rows.filter(r=>wanted.has(r.id));
  if(wanted.size!==ids.length||rows.length!==ids.length||rows.some(r=>r.star!==true||r.groups!==undefined&&(!Array.isArray(r.groups)||!r.groups.every(g=>typeof g==='string'))))return {ok:false};
  const add=rows.filter(r=>!r.groups?.includes(name));if(add.some(r=>(r.groups?.length||0)>=20))return {ok:false};
  for(const r of add)r.groups=[...(r.groups||[]),name];if(add.length)delete s.undoGate;
  return {ok:true,added:add.length,name};
+}
+
+function rmGroupName(input){
+ if(typeof input!=='string'||Array.from(input).some(c=>c.codePointAt(0)<32||c.codePointAt(0)===127))return '';
+ const n=input.normalize('NFKC').trim();return n&&Array.from(n).length<=32?n:'';
+}
+function rmManageGroup(s,q){
+ if(!s.enabled||q.confirmed!==true||!['group-rename','group-remove'].includes(q.op)||typeof q.from!=='string'||!q.from||!Array.isArray(q.ids)||!q.ids.length||q.ids.length>500)return {ok:false};
+ const rename=q.op==='group-rename',ids=new Set(q.ids),rows=s.rows.filter(r=>ids.has(r.id)),has=r=>Array.isArray(r.groups)&&r.groups.includes(q.from);
+ if(ids.size!==q.ids.length||rows.length!==ids.size||rows.some(r=>!has(r)||(!rename&&!r.star)))return {ok:false};
+ const name=rename?rmGroupName(q.name):'';
+ if(rename&&(!name||name===q.from||s.rows.some(r=>Array.isArray(r.groups)&&r.groups.includes(name))||s.rows.filter(has).length!==rows.length))return {ok:false};
+ for(const r of rows){const groups=rename?r.groups.map(g=>g===q.from?name:g):r.groups.filter(g=>g!==q.from);if(groups.length)r.groups=groups;else delete r.groups;}
+ delete s.undoGate;return {ok:true,count:rows.length,name};
 }
