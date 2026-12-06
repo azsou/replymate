@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 C1 开发预览',version_name='0.1.105 v16 C1 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 UI1 开发预览',version_name='0.1.105 v16 UI1 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · C1'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · UI1'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -103,7 +103,15 @@ overlay('workspace.js',"else if(route==='guide'){renderGuide()}","else if(route=
 f['workspace.js']=(here/'advanced.js').read_bytes()+b'\n'+f['workspace.js']
 overlay('workspace.js',"['appearance','显示方式','appearance 布局 外观 卡片 列表']];","['appearance','显示方式','appearance 布局 外观 卡片 列表'],['advanced','高级','advanced 高级 能力 功能 截图 语音 改稿 同步 提醒']];")
 overlay('panel.html','</style>','.adv-card{border:1px solid var(--rm-line);border-radius:12px;margin:8px 0;overflow:hidden}.adv-card h3{margin:0;font-size:1rem}.adv-card h3 button{width:100%;text-align:left;border:0;border-radius:0;padding:12px 14px}.adv-body{padding:0 14px 10px}.adv-body p{margin:6px 0;color:var(--rm-muted)}</style>')
+# Local CSS only: preserve DOM order, consent state, and every handler.
+import re
+f['surfaces.css']=(here/'surfaces.css').read_bytes()
+for scope in ('popup','current','library'):
+ name=scope+'.html';text=f[name].decode();tag=re.findall(r'<body style="[^"]+">',text);assert len(tag)==1
+ before='<link rel="stylesheet" href="surfaces.css">'
+ if 'name="viewport"' not in text:before='<meta name="viewport" content="width=device-width,initial-scale=1">'+before
+ overlay(name,tag[0],before+'<body class="'+scope+'">')
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='59c5413849ab1016ae438e0abf0ff3b9856ae4c4a65e914969de3b1a773bc32a'
+assert h=='c57b602c8f8889064bf2816d4bb2957c539133453911691f9a6b2258f06a141e'
