@@ -1,0 +1,67 @@
+name: Verify B5 favorite groups and development regressions
+on:
+  pull_request:
+    branches: [draft/v16-b4-bulk-favorites]
+permissions:
+  contents: read
+jobs:
+  chromium:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Start setup timer and identify runner
+        shell: bash
+        run: |
+          echo "SETUP_START=$(date +%s)" >> "$GITHUB_ENV"
+          echo "RUNNER_IMAGE=${ImageVersion:-unknown}" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/rm-pw-browsers" >> "$GITHUB_ENV"
+      - name: Install fixed Playwright package
+        run: npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
+      - name: Restore exact Chromium distribution only
+        id: pwcache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: ${{ runner.temp }}/rm-pw-browsers
+          key: rm-pw-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.RUNNER_IMAGE }}-chromium-1.58.2
+      - name: Install system libraries and ensure Chromium is available
+        run: '"$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Report setup measurement
+        env:
+          CACHE_HIT: ${{ steps.pwcache.outputs.cache-hit }}
+        run: |
+          echo "Chromium cache-hit=${CACHE_HIT:-false} setup-seconds=$(($(date +%s)-SETUP_START)) image=$RUNNER_IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build once and unpack the verified B5 package
+        run: |
+          python3 v16/a1/build.py "$RUNNER_TEMP/dev.zip"
+          unzip -q "$RUNNER_TEMP/dev.zip" -d "$RUNNER_TEMP/dev"
+      - name: Run thirteen independent checks in parallel
+        env:
+          NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
+        run: |
+          set -eu
+          node --test v16/a1/shell-contract.test.cjs > "$RUNNER_TEMP/units.log" 2>&1 & units=$!
+          for lane in nav search prefs; do node v16/a1/browser.cjs "$RUNNER_TEMP/dev" "$lane" > "$RUNNER_TEMP/$lane.log" 2>&1 & echo "$!" > "$RUNNER_TEMP/$lane.pid"; done
+          xvfb-run -a node qa/v16/native-entry.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/native.log" 2>&1 & native=$!
+          node qa/v16/default-tone.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/tone.log" 2>&1 & tone=$!
+          node qa/v16/guide-steps.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/guide.log" 2>&1 & guide=$!
+          node qa/v16/privacy-summary.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/summary.log" 2>&1 & summary=$!
+          node qa/v16/candidate-peek.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/peek.log" 2>&1 & peek=$!
+          node qa/confirmation/x-selected-draft.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/xflow.log" 2>&1 & xflow=$!
+          for provider in atria agnes; do node qa/v16/request-failure.cjs "$RUNNER_TEMP/dev" "$provider" > "$RUNNER_TEMP/$provider.log" 2>&1 & echo "$!" > "$RUNNER_TEMP/$provider.pid"; done
+          (node qa/v16/bulk-favorites.cjs "$RUNNER_TEMP/dev" && node qa/v16/groups.cjs "$RUNNER_TEMP/dev") > "$RUNNER_TEMP/bulk.log" 2>&1 & bulk=$!
+          rc=0; wait "$units" || rc=1; cat "$RUNNER_TEMP/units.log"; grep -Fxq '# pass 22' "$RUNNER_TEMP/units.log" || rc=1; grep -Fxq '# skipped 0' "$RUNNER_TEMP/units.log" || rc=1
+          for lane in nav search prefs; do wait "$(cat "$RUNNER_TEMP/$lane.pid")" || rc=1; cat "$RUNNER_TEMP/$lane.log"; grep -Fxq "PASS A1 $lane" "$RUNNER_TEMP/$lane.log" || rc=1; done
+          wait "$native" || rc=1; cat "$RUNNER_TEMP/native.log"; grep -Fxq "PASS native popup-to-side-panel; settings opened; tab IDs unchanged" "$RUNNER_TEMP/native.log" || rc=1
+          wait "$tone" || rc=1; cat "$RUNNER_TEMP/tone.log"; for m in 自然 赞同 提问 幽默 专业 override-isolated future-readonly; do grep -Fxq "PASS tone $m" "$RUNNER_TEMP/tone.log" || rc=1; done
+          wait "$guide" || rc=1; cat "$RUNNER_TEMP/guide.log"; grep -Fxq "PASS A3 guide steps, detour, focus, skip, finish, replay and isolation" "$RUNNER_TEMP/guide.log" || rc=1
+          wait "$summary" || rc=1; cat "$RUNNER_TEMP/summary.log"; grep -Fxq "PASS A4 privacy aggregate, refresh, isolation and unavailable" "$RUNNER_TEMP/summary.log" || rc=1
+          wait "$peek" || rc=1; cat "$RUNNER_TEMP/peek.log"; grep -Fxq 'PASS B1 candidate translation peek' "$RUNNER_TEMP/peek.log" || rc=1
+          wait "$xflow" || rc=1; cat "$RUNNER_TEMP/xflow.log"; for m in pick1 pick2 pick3 occupied ambiguous spent edited-preview navigate; do grep -Fxq "PASS x-flow $m" "$RUNNER_TEMP/xflow.log" || rc=1; done
+          for provider in atria agnes; do wait "$(cat "$RUNNER_TEMP/$provider.pid")" || rc=1; cat "$RUNNER_TEMP/$provider.log"; for mode in 401 403 402 429 503 418 offline network timeout BODY OUTPUT_LIMIT NO_COMPLETE_ANSWER EMPTY FORMAT COUNT PAIR DUPLICATE VALID; do grep -Fxq "PASS failure $provider $mode" "$RUNNER_TEMP/$provider.log" || rc=1; done; done
+          wait "$bulk" || rc=1; cat "$RUNNER_TEMP/bulk.log"; grep -Fxq 'PASS B4 bulk favorites, cancellation, undo, conflicts and persistence' "$RUNNER_TEMP/bulk.log" || rc=1
+          grep -Fxq 'PASS B5 saved groups, reload, duplicates, stale selection and disabled storage' "$RUNNER_TEMP/bulk.log" || rc=1
+          exit "$rc"
