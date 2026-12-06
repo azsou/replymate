@@ -1,0 +1,7 @@
+'use strict';
+const rmThemeKey='replymate.dev.sidebar.theme',rmModes=['system','light','dark'];
+function rmReadTheme(store){try{const raw=store.getItem(rmThemeKey);if(raw===null)return {mode:'system',editable:true};const d=JSON.parse(raw);if(d?.version===1&&rmModes.includes(d.mode))return {mode:d.mode,editable:true};}catch{}return {mode:'system',editable:false};}
+function rmThemeState(){try{return rmReadTheme(localStorage);}catch{return {mode:'system',editable:false};}}
+function rmApplyTheme(){const s=rmThemeState();document.documentElement.dataset.theme=s.mode;return s;}
+function rmThemeControls(){const label=el('label','侧栏配色');label.htmlFor='theme-mode';const sel=el('select','');sel.id='theme-mode';for(const [i,t] of ['跟随系统','浅色','深色'].entries())el('option',t,sel).value=rmModes[i];const status=el('p','');status.id='theme-note';status.setAttribute('role','status');function sync(){const s=rmApplyTheme();sel.value=s.mode;sel.disabled=!s.editable;status.textContent=s.editable?'只影响本机侧栏和快速导航。':'无法识别或读取配色设置，跟随系统，不覆盖。';}sync();sel.onchange=()=>{const mode=sel.value;if(!rmModes.includes(mode)||!rmThemeState().editable){sync();return;}try{localStorage.setItem(rmThemeKey,JSON.stringify({version:1,mode}));sync();status.textContent='侧栏配色已保存。';}catch{sync();status.textContent='未保存配色。';}};sel.rmThemeSync=sync;}
+rmApplyTheme();window.addEventListener('storage',e=>{if(e.key===rmThemeKey||e.key===null){rmApplyTheme();document.getElementById('theme-mode')?.rmThemeSync?.();}});
