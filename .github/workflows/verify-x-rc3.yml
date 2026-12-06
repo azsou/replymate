@@ -1,0 +1,59 @@
+name: Verify frozen ReplyMate X RC3
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  chromium:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Start setup timer and identify runner
+        shell: bash
+        run: |
+          echo "SETUP_START=$(date +%s)" >> "$GITHUB_ENV"
+          echo "RUNNER_IMAGE=${ImageVersion:-unknown}" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/rm-pw-browsers" >> "$GITHUB_ENV"
+      - name: Install fixed Playwright package
+        run: npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
+      - name: Restore exact Chromium distribution only
+        id: pwcache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: ${{ runner.temp }}/rm-pw-browsers
+          key: rm-pw-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.RUNNER_IMAGE }}-chromium-1.58.2
+      - name: Install system libraries and ensure Chromium is available
+        run: '"$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Report setup measurement
+        env:
+          CACHE_HIT: ${{ steps.pwcache.outputs.cache-hit }}
+        run: |
+          echo "Chromium cache-hit=${CACHE_HIT:-false} setup-seconds=$(($(date +%s)-SETUP_START)) image=$RUNNER_IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Freeze X-only ZIP and unpack the verified bytes
+        run: |
+          python3 tools/package_rc3.py "$RUNNER_TEMP/x-only.zip"
+          unzip -q "$RUNNER_TEMP/x-only.zip" -d "$RUNNER_TEMP/x-unpacked"
+      - name: Check only the extracted X-only candidate
+        env:
+          NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
+        run: |
+          set -eu
+          ext="$RUNNER_TEMP/x-unpacked"
+          node qa/confirmation/x-only-popup.cjs "$ext" > "$RUNNER_TEMP/popup.log" 2>&1 & a=$!
+          node qa/confirmation/x-selected-draft.cjs "$ext" > "$RUNNER_TEMP/flow.log" 2>&1 & b=$!
+          node qa/confirmation/dispatch-contract.cjs "$ext" x > "$RUNNER_TEMP/dispatch.log" 2>&1 & d=$!
+          node qa/confirmation/x-provider-choice.cjs "$ext" x > "$RUNNER_TEMP/choice.log" 2>&1 & e=$!
+          node qa/confirmation/x-first-click.cjs "$ext" > "$RUNNER_TEMP/focus.log" 2>&1 & f=$!
+          rc=0; for pid in "$a" "$b" "$d" "$e" "$f"; do wait "$pid" || rc=1; done
+          for name in popup flow dispatch choice focus; do cat "$RUNNER_TEMP/$name.log"; done
+          for m in post changed home lookalike threads ig xhs weibo; do grep -Fxq "PASS popup $m" "$RUNNER_TEMP/popup.log" || rc=1; done
+          for m in pick1 pick2 pick3 occupied ambiguous spent edited-preview navigate; do grep -Fxq "PASS x-flow $m" "$RUNNER_TEMP/flow.log" || rc=1; done
+          for m in 自然 赞同 提问 幽默 专业; do grep -Fxq "PASS x $m" "$RUNNER_TEMP/dispatch.log" || rc=1; done
+          for m in 自然 赞同 提问 幽默 专业; do grep -Fxq "PASS x $m" "$RUNNER_TEMP/choice.log" || rc=1; done
+          for m in sync delayed no-focus outside ambiguous stale route; do grep -Fxq "PASS focus $m" "$RUNNER_TEMP/focus.log" || rc=1; done
+          exit "$rc"
