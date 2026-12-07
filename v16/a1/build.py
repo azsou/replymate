@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 A15 开发预览',version_name='0.1.105 v16 A15 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 A16 开发预览',version_name='0.1.105 v16 A16 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · A15'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · A16'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -160,7 +160,13 @@ overlay('library.js',"by('groupExport').disabled=!box.value;","by('groupDissolve
 overlay('library-core.js',"if(admin&&op==='group-dissolve')", "if(admin&&op==='undo'&&s.undoGate?.op==='group-dissolve')return rmUndoDissolve(s,req);if(admin&&op==='group-dissolve')")
 overlay('contract.js','跟随系统 theme','跟随系统 theme 密度 紧凑 标准 宽松 主题色 强调色 阅读字号 字体大小 动画 动效 减少动态')
 overlay('workspace.js','appearance 布局 外观 卡片 列表','appearance 布局 外观 卡片 列表 密度 紧凑 标准 宽松 主题色 强调色 阅读字号 字体大小 动画 动效 减少动态')
+overlay('contract.js',"['tone','语气 回复 自然 专业']","['tone','默认 回复 风格 语气 自然 赞同 提问 幽默 专业']")
+overlay('workspace.js',"['tone','回复语气','tone 默认 回复 风格']","['tone','回复语气','tone 默认 回复 风格 语气 自然 赞同 提问 幽默 专业']")
+overlay('contract.js',"['appearance','外观 布局 列表 卡片 主题 配色 浅色 深色 跟随系统 theme 密度 紧凑 标准 宽松 主题色 强调色 阅读字号 字体大小 动画 动效 减少动态']","['appearance','外观 显示方式 布局 卡片 列表 主题 配色 浅色 深色 跟随系统 theme 密度 紧凑 标准 宽松 主题色 强调色 阅读字号 字体大小 动画 动效 减少动态']")
+overlay('workspace.js',"['appearance','显示方式','appearance 布局 外观 卡片 列表 密度 紧凑 标准 宽松 主题色 强调色 阅读字号 字体大小 动画 动效 减少动态']","['appearance','显示方式','appearance 外观 显示方式 布局 卡片 列表 主题 配色 浅色 深色 跟随系统 theme 密度 紧凑 标准 宽松 主题色 强调色 阅读字号 字体大小 动画 动效 减少动态']")
+overlay('contract.js',"['privacy','隐私 数据 本机 收藏 清除']","['privacy','隐私 数据 本机 收藏 清除 权限 服务商 模型']")
+overlay('workspace.js',"['privacy','隐私与本机数据','privacy 收藏 数据 权限 服务商 模型']","['privacy','隐私与本机数据','privacy 隐私 数据 本机 收藏 清除 权限 服务商 模型']")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='167a19d9a9de9845256c171e997c2e8428f90f730019222926e1d41dea7834c5'
+assert h=='ffe05fcb1814eea08e34f05a15ec06e629ccb375a5d2d7102cb7d10a1f0358cd'
