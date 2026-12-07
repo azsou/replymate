@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 F15 开发预览',version_name='0.1.105 v16 F15 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 F16 开发预览',version_name='0.1.105 v16 F16 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · F15'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · F16'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -219,7 +219,13 @@ overlay('crop.html','只复制上方预览。','只复制上方预览；坐标�
 overlay('crop.js','await navigator.clipboard.write([new ClipboardItem','if(!exportArea())return;await navigator.clipboard.write([new ClipboardItem')
 overlay('crop.js','const url=URL.createObjectURL(blob),a=','if(!exportArea())return;const url=URL.createObjectURL(blob),a=')
 overlay('crop.html','坐标不一致时须重新预览。','坐标不一致时须重新预览；生成 PNG 期间若选区变化，本次导出也会停止。')
+overlay('crop.js','copy.disabled=true;if(!exportArea())return;',"save.disabled=copy.disabled=true;if(!exportArea())return;$('status').textContent='正在准备复制选区 PNG…';")
+overlay('crop.js','if(live())copy.disabled=false;','if(live())save.disabled=copy.disabled=false;')
+overlay('crop.js',';save.disabled=true;\n try{const area=exportArea()',';copy.disabled=save.disabled=true;\n try{const area=exportArea()')
+overlay('crop.js',"$('status').textContent='已取消下载。';return;}\n const blob=","$('status').textContent='已取消下载。';return;}if(!live())return;$('status').textContent='正在准备下载选区 PNG…';\n const blob=")
+overlay('crop.js','if(live())save.disabled=false;','if(live())copy.disabled=save.disabled=false;')
+overlay('crop.html','只下载当前预览；','同一预览正在导出时，复制和下载按钮暂不可用。只下载当前预览；')
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='4a9c749f7d50f0a57a34a260ef4e8f36cc1c58f6d423b8eb3582fe78bfc2e0b4'
+assert h=='795fad80046c890ab4104f63283d58dfcc01121637f0dca7a1aa6629b1d43a36'
