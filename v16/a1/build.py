@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 A12 开发预览',version_name='0.1.105 v16 A12 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 A13 开发预览',version_name='0.1.105 v16 A13 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · A12'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · A13'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -81,7 +81,7 @@ overlay('current.js','dead=used=true;waitGate',"$('returnPost').hidden=$('return
 overlay('workspace.js',"btn('library','打开本机记录管理'", "rmMountAccess();btn('library','打开本机记录管理'")
 f['workspace.js']=(here/'provider-access.js').read_bytes()+b'\n'+f['workspace.js']
 f['current.js']+=b"\nchrome.permissions.onRemoved?.addListener(change=>{if(!dead&&change.origins?.includes(new URL(R.url).origin+'/*'))invalidate();});\n"
-overlay('panel.html','</header>', '<button type="button" id="quick-open" aria-haspopup="dialog">快速导航</button></header><dialog id="quick-dialog" aria-labelledby="quick-title"><h2 id="quick-title">快速导航</h2><label for="quick-query">搜索可打开的页面</label><input id="quick-query" type="search" maxlength="100" autocomplete="off"><p role="status" id="quick-status"></p><div class="items" id="quick-results"></div><button id="quick-close" type="button">关闭导航</button></dialog>')
+overlay('panel.html','</header>', '<button type="button" id="quick-open" aria-haspopup="dialog">快速导航</button></header><dialog id="quick-dialog" aria-labelledby="quick-title"><h2 id="quick-title">快速导航</h2><label for="quick-query">搜索可打开的页面</label><input aria-describedby="quick-keys" id="quick-query" type="search" maxlength="100" autocomplete="off"><p id="quick-keys"><small>方向键选择；在结果中按 Home / End 到首项或末项。Enter 打开，Esc 返回。</small></p><p role="status" id="quick-status"></p><div class="items" id="quick-results"></div><button id="quick-close" type="button">关闭导航</button></dialog>')
 overlay('panel.html','</style>','#quick-dialog{box-sizing:border-box;width:min(26rem,92vw);max-height:85vh;border:1px solid #cbc8da;border-radius:14px;color:inherit}#quick-dialog::backdrop{background:#17132866}#quick-close{margin-top:12px}</style>')
 f['workspace.js']+=b'\n'+(here/'quick-nav.js').read_bytes()
 overlay('panel.html','</style>',(here/'theme.css').read_text()+'</style>')
@@ -163,4 +163,4 @@ overlay('workspace.js','appearance 布局 外观 卡片 列表','appearance 布�
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='917894c4a3443556c87263dba5e2b2ffda2cc0521dcf65c9a711d9e5f62ec0bf'
+assert h=='baad66cbad6fce4807d38aef83abb9126dfe029ee835a1975c347851ac347b6f'
