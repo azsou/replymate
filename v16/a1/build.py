@@ -121,7 +121,7 @@ overlay('panel.html','</style>','#side-bilingual[aria-pressed=true],#side-englis
 overlay('contract.js',"'tone','advanced']);","'tone','advanced','version']);")
 overlay('contract.js','advanced:[]',"advanced:['version'],version:[]")
 overlay('contract.js',"settings:['privacy','appearance','tone']","settings:['privacy','appearance','tone','version']")
-overlay('contract.js',"['tone','语气 回复 自然 专业']];","['tone','语气 回复 自然 专业'],['version','版本信息 关于 构建 about build']];")
+overlay('contract.js',"['tone','语气 回复 自然 专业']];","['tone','语气 回复 自然 专业'],['version','版本 信息 关于 构建 about build']];")
 overlay('workspace.js',"advanced:'高级'}","advanced:'高级',version:'版本信息'}")
 overlay('workspace.js',"el('p','版本信息页在开发预览中尚未提供；想要的功能请直接告诉维护者。');","btn('adv-version','查看版本信息',()=>visit('version','adv-version')); ")
 overlay('workspace.js',"else if(route==='advanced'){rmRenderAdvanced()}","else if(route==='version'){const m=chrome.runtime.getManifest();line('以下信息来自当前安装的扩展。');for(const [label,value] of [['名称',m.name],['版本号',m.version],['构建标识',m.version_name||m.version]]){el('h2',label);el('p',value);}line('这是开发预览。这里不检查商店更新，也不提交反馈。');}else if(route==='advanced'){rmRenderAdvanced()}")
