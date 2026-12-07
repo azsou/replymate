@@ -22,3 +22,13 @@ function rmManageGroup(s,q){
  for(const r of rows){const groups=rename?r.groups.map(g=>g===q.from?name:g):r.groups.filter(g=>g!==q.from);if(groups.length)r.groups=groups;else delete r.groups;}
  delete s.undoGate;return {ok:true,count:rows.length,name};
 }
+
+// Remove one named membership only; never delete records or change their star state.
+function rmDissolveGroup(s,q){
+ if(s.enabled!==true||q.confirmed!==true||!q.from||rmGroupName(q.from)!==q.from||!Array.isArray(q.ids)||!q.ids.length||q.ids.length>500)return {ok:false};
+ const ids=new Set(q.ids);if(ids.size!==q.ids.length||q.ids.some(id=>typeof id!=='string'||!id))return {ok:false};
+ if(s.rows.some(r=>r.groups!==undefined&&(!Array.isArray(r.groups)||!r.groups.every(g=>typeof g==='string'))))return {ok:false};
+ const members=s.rows.filter(r=>r.groups?.includes(q.from));if(members.length!==ids.size||new Set(members.map(r=>r.id)).size!==members.length||members.some(r=>!ids.has(r.id)))return {ok:false};
+ for(const row of members){const rest=row.groups.filter(g=>g!==q.from);if(rest.length)row.groups=rest;else delete row.groups;}
+ delete s.undoGate;return {ok:true,count:members.length};
+}

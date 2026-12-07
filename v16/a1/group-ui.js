@@ -4,6 +4,12 @@ function rmShowGroups(rows){
  box.replaceChildren(new Option('选择收藏夹',''));for(const [name,items] of groups)box.add(new Option(`${name}（${items.length} 条）`,name));box.value=groups.has(active)?active:'';
  function show(){list.replaceChildren();for(const row of groups.get(box.value)||[]){const li=document.createElement('li');li.textContent=row.en+' / '+row.zh;list.append(li);}}
  box.onchange=show;show();
+ by('groupDissolve').onclick=async e=>{
+  if(!e.isTrusted||!fav||box.disabled||!by('enable').checked||!box.value)return;
+  const from=box.value,ids=rows.filter(r=>Array.isArray(r.groups)&&r.groups.includes(from)).map(r=>r.id);
+  if(!ids.length||!confirm(`解散「${from}」？将移除全部 ${ids.length} 条记录上的这个夹名（含历史），不受当前筛选限制。保留每条记录、收藏状态和其他夹名。`))return;
+  let result;try{result=await send('group-dissolve',{from,ids,confirmed:true});}catch{}await refresh();by('groupMsg').textContent=result?.ok?'已解散收藏夹，保留 '+result.count+' 条记录。':'未确认解散。请刷新并核对成员及保存开关。';
+ };
  by('groupRename').onclick=e=>manage(e,true);by('groupRemove').onclick=e=>manage(e,false);
  async function manage(e,rename){
   if(!e.isTrusted||!fav||box.disabled||!by('enable').checked)return;
