@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 F13 开发预览',version_name='0.1.105 v16 F13 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 F14 开发预览',version_name='0.1.105 v16 F14 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · F13'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · F14'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -208,7 +208,15 @@ overlay('crop.html','只下载当前预览；','下载前请核对确认框中�
 overlay('crop.js',"a.download='ReplyMate-crop.png';",'const filename=`ReplyMate-crop-x${area[0]}-y${area[1]}-${area[2]}x${area[3]}.png`;a.download=filename;')
 overlay('crop.js',"'已交给浏览器下载选区 PNG。'",'`已交给浏览器下载选区 PNG：${filename}。`')
 overlay('crop.html','只下载当前预览；','建议文件名使用选区坐标和尺寸，不含原图名称。只下载当前预览；')
+overlay('crop.js','let epoch=0,drag=null,revision=0;','let epoch=0,drag=null,revision=0,previewArea=null;')
+overlay('crop.js','function wipe(text){','function wipe(text){previewArea=null;')
+overlay('crop.js','function update(){','function update(){previewArea=null;')
+overlay('crop.js','revision++;save.disabled=copy.disabled=false;','previewArea=r.slice();revision++;save.disabled=copy.disabled=false;')
+overlay('crop.js','copy.onclick=async e=>',"function exportArea(){const now=rect();if(previewArea&&now&&now.every((v,i)=>v===previewArea[i])&&out.width===now[2]&&out.height===now[3])return previewArea.slice();update();$('status').textContent='选区与预览不一致，请重新预览。';return null;}copy.onclick=async e=>")
+overlay('crop.js','copy.disabled=true;\n try{const blob','copy.disabled=true;if(!exportArea())return;\n try{const blob')
+overlay('crop.js','const area=rect();if(!area||area[2]!==out.width||area[3]!==out.height)return;','const area=exportArea();if(!area)return;')
+overlay('crop.html','只复制上方预览。','只复制上方预览；坐标不一致时须重新预览。')
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='69b6c9868be7840468ff5bbfd5f4ae8f40049a975b2c35cf7f5240b2db12ed89'
+assert h=='00b432e56fe952d508cf6e74b8366a978db0a05babc3cee49d43b3e8c390ef58'
