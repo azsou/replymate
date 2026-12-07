@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 A8 开发预览',version_name='0.1.105 v16 A8 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 F1-R2 开发预览',version_name='0.1.105 v16 F1-R2 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · A8'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · F1-R2'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -126,7 +126,10 @@ overlay('workspace.js',"advanced:'高级'}","advanced:'高级',version:'版本�
 overlay('workspace.js',"el('p','版本信息页在开发预览中尚未提供；想要的功能请直接告诉维护者。');","btn('adv-version','查看版本信息',()=>visit('version','adv-version')); ")
 overlay('workspace.js',"else if(route==='advanced'){rmRenderAdvanced()}","else if(route==='version'){const m=chrome.runtime.getManifest();line('以下信息来自当前安装的扩展。');for(const [label,value] of [['名称',m.name],['版本号',m.version],['构建标识',m.version_name||m.version]]){el('h2',label);el('p',value);}line('这是开发预览。这里不检查商店更新，也不提交反馈。');}else if(route==='advanced'){rmRenderAdvanced()}")
 overlay('workspace.js',"['advanced','高级','advanced 高级 能力 功能 截图 语音 改稿 同步 提醒']];","['advanced','高级','advanced 高级 能力 功能 截图 语音 改稿 同步 提醒'],['version','版本信息','version 关于 about build 构建']];")
+for n in ('crop.html','crop.js'):f[n]=(here/n).read_bytes()
+overlay('popup.html','<button id="workspace"','<button type="button" id="local-crop">本地图片框选</button><button id="workspace"')
+f['entry.js']+=b"\ndocument.getElementById('local-crop').onclick=()=>chrome.tabs.create({url:chrome.runtime.getURL('crop.html')});"
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='ce1d23715a3565a3d76772f134ff04acb203c9949d6b98dd7c879c1e8ce2620a'
+assert h=='6891997f523f4df1dcad38099519feee1ce1d69c4e3ead58fda727ad12dc6ad3'
