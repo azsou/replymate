@@ -9,7 +9,10 @@ function rmSideResults(area,getBound,active){let epoch=0;const read=btn('side-re
    if(value===null){clear();note.textContent='来源或候选已变化，请重新查看。未复制。';return;}
    try{await navigator.clipboard.writeText(value);if(live())note.textContent='已复制第 '+(index+1)+' 条英文。没有插入或发布。';}catch{if(live())note.textContent='无法确认复制，请手动选择英文。';}
   }finally{copying=false;}
- },li);}}
+ },li);if(!warning){const star=btn('side-star-'+index,'收藏第 '+(index+1)+' 条到本机',async e=>{
+ if(!e.isTrusted||star.disabled||!live()||!li.isConnected)return;star.disabled=true;let result='UNKNOWN';
+ try{if(!same(await active())||!live()||!li.isConnected)result='STALE';else{const [r]=await chrome.scripting.executeScript({target:{tabId:t.tabId,documentIds:[t.doc]},args:[t.url,rows,index],func:(url,prior,i)=>location.href===url?globalThis.RMCurrent?.sideStar?.(url,prior,i)??'STALE':'STALE'});if(r?.documentId===t.doc)result=r.result;}}catch{}
+ if(!live()||!li.isConnected)return;if(result==='STALE'){clear();note.textContent='来源或候选已变化，未收藏。';return;}if(result==='OK'){star.textContent='已收藏到本机';note.textContent='已确认本机收藏。没有插入或发布。';return;}star.disabled=false;note.textContent=result==='DISABLED'?'未收藏：请先在本机记录管理开启保存。':'未确认收藏；未重试，请到记录管理核对。';},li);}}}
  catch{if(live())note.textContent='未能核对此帖候选，请重新识别。';}finally{if(live())read.disabled=false;}},area);const note=el('p','',area);note.setAttribute('role','status');note.id='side-results-note';const mode=el('div','',area);mode.setAttribute('role','group');mode.setAttribute('aria-label','候选阅读方式');
  const both=btn('side-bilingual','英中对照',()=>setMode(false),mode),english=btn('side-english','仅英文',()=>setMode(true),mode);
  const list=el('ol','',area);function setMode(enOnly){both.setAttribute('aria-pressed',String(!enOnly));english.setAttribute('aria-pressed',String(enOnly));for(const t of list.querySelectorAll('.rm-side-translation'))t.hidden=enOnly;for(const d of list.querySelectorAll('.rm-side-sentences')){if(enOnly)d.open=false;d.hidden=enOnly;}}list.id='side-results-list';function clear(){note.textContent='';list.replaceChildren();mode.hidden=true;setMode(false);}function reset(){epoch++;clear();read.disabled=true;}reset();return {reset,enable:()=>{read.disabled=false;}};}
