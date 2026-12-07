@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 B15 开发预览',version_name='0.1.105 v16 B15 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 B16 开发预览',version_name='0.1.105 v16 B16 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · B15'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · B16'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -121,7 +121,7 @@ overlay('panel.html','</style>','#side-bilingual[aria-pressed=true],#side-englis
 overlay('contract.js',"'tone','advanced']);","'tone','advanced','version']);")
 overlay('contract.js','advanced:[]',"advanced:['version'],version:[]")
 overlay('contract.js',"settings:['privacy','appearance','tone']","settings:['privacy','appearance','tone','version']")
-overlay('contract.js',"['tone','语气 回复 自然 专业']];","['tone','语气 回复 自然 专业'],['version','版本 信息 关于 构建 about build']];")
+overlay('contract.js',"['tone','语气 回复 自然 专业']];","['tone','语气 回复 自然 专业'],['version','版本信息 关于 构建 about build']];")
 overlay('workspace.js',"advanced:'高级'}","advanced:'高级',version:'版本信息'}")
 overlay('workspace.js',"el('p','版本信息页在开发预览中尚未提供；想要的功能请直接告诉维护者。');","btn('adv-version','查看版本信息',()=>visit('version','adv-version')); ")
 overlay('workspace.js',"else if(route==='advanced'){rmRenderAdvanced()}","else if(route==='version'){const m=chrome.runtime.getManifest();line('以下信息来自当前安装的扩展。');for(const [label,value] of [['名称',m.name],['版本号',m.version],['构建标识',m.version_name||m.version]]){el('h2',label);el('p',value);}line('这是开发预览。这里不检查商店更新，也不提交反馈。');}else if(route==='advanced'){rmRenderAdvanced()}")
@@ -149,4 +149,4 @@ overlay('panel.js','},canReturn(k){',"},async sideStar(url,prior,i){const rows=g
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='c39ca3f412c5ba7078e3c092edba26e1fb8a0ee7cdf828395399fa24dba22bb5'
+assert h=='bed2779a1c7bca7156c6b2f1485d87e9acdee0591b3bb2f330497e15c0170772'
