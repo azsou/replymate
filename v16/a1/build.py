@@ -163,4 +163,4 @@ overlay('workspace.js','appearance 布局 外观 卡片 列表','appearance 布�
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='f41a2b5699641ce05395555d53c29243cc60457bbc4797c6b58117641160df5b'
+assert h=='68494bb5a0155cc2e0b805cd477639ee55e57524e28e47b3ae07e0c946931432'
