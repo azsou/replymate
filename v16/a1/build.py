@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 F8 开发预览',version_name='0.1.105 v16 F8 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 F9 开发预览',version_name='0.1.105 v16 F9 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · F8'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · F9'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -194,7 +194,9 @@ overlay('crop.html','aria-describedby="save-note"','aria-describedby="preview-re
 overlay('crop.js','function wipe(text){revision++;',"function wipe(text){$('preview-rect').textContent='';revision++;")
 overlay('crop.js','function update(){revision++;',"function update(){$('preview-rect').textContent='';revision++;")
 overlay('crop.js',"$('result').hidden=false;$('status').textContent='只预览","$('preview-rect').textContent=`预览范围：左 ${r[0]}、上 ${r[1]}；宽 ${r[2]} × 高 ${r[3]} 像素。`;$('result').hidden=false;$('status').textContent='只预览")
+overlay('crop.js',"$('clear').onclick=()=>wipe('已清除。');document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing)wipe('已取消并清除。');});","function clearHere(text){wipe(text);if(!$('file').disabled)$('file').focus();}$('clear').onclick=()=>clearHere('已清除。');document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.repeat&&!e.isComposing&&e.keyCode!==229){e.preventDefault();clearHere('已取消并清除。');}});")
+overlay('crop.html','切换标签页会清除原图、选区和预览。','切换标签页会清除原图、选区和预览。已载入图片时按 Esc 也会清除；只想重新框选，请用“清除选区，保留原图”。')
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='f512fdfb8ba25e8725199ae22105f07f6a1b60bc0cde3bf5153f377f9f38df7e'
+assert h=='0bd10774213cc05354b965304ea535e16c62b9a70f22cebdf5ee5b600202dab0'
