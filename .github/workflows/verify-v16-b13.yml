@@ -1,0 +1,84 @@
+name: Verify B13 candidate reading modes and development regressions
+on:
+  pull_request:
+    branches: [draft/v16-ui2-library]
+permissions:
+  contents: read
+jobs:
+  chromium:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Start setup timer and identify runner
+        shell: bash
+        run: |
+          echo "SETUP_START=$(date +%s)" >> "$GITHUB_ENV"
+          echo "RUNNER_IMAGE=${ImageVersion:-unknown}" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/rm-pw-browsers" >> "$GITHUB_ENV"
+      - name: Install fixed Playwright package
+        run: npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
+      - name: Restore exact Chromium distribution only
+        id: pwcache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: ${{ runner.temp }}/rm-pw-browsers
+          key: rm-pw-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.RUNNER_IMAGE }}-chromium-1.58.2
+      - name: Install system libraries and ensure Chromium is available
+        run: '"$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Report setup measurement
+        env:
+          CACHE_HIT: ${{ steps.pwcache.outputs.cache-hit }}
+        run: |
+          echo "Chromium cache-hit=${CACHE_HIT:-false} setup-seconds=$(($(date +%s)-SETUP_START)) image=$RUNNER_IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build once and unpack the verified B13 package
+        run: |
+          python3 v16/a1/build.py "$RUNNER_TEMP/dev.zip"
+          unzip -q "$RUNNER_TEMP/dev.zip" -d "$RUNNER_TEMP/dev"
+      - name: Run sixteen independent checks in parallel
+        env:
+          NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
+        run: |
+          set -eu
+          node --test v16/a1/shell-contract.test.cjs > "$RUNNER_TEMP/units.log" 2>&1 & units=$!
+          for lane in nav search prefs; do (node v16/a1/browser.cjs "$RUNNER_TEMP/dev" "$lane" && { if [ "$lane" = search ]; then node qa/v16/quick-nav.cjs "$RUNNER_TEMP/dev"; elif [ "$lane" = prefs ]; then node qa/v16/theme.cjs "$RUNNER_TEMP/dev"; fi; }) > "$RUNNER_TEMP/$lane.log" 2>&1 & echo "$!" > "$RUNNER_TEMP/$lane.pid"; done
+          xvfb-run -a node qa/v16/native-entry.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/native.log" 2>&1 & native=$!
+          node qa/v16/default-tone.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/tone.log" 2>&1 & tone=$!
+          node qa/v16/guide-steps.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/guide.log" 2>&1 & guide=$!
+          node qa/v16/privacy-summary.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/summary.log" 2>&1 & summary=$!
+          node qa/v16/candidate-peek.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/peek.log" 2>&1 & peek=$!
+          node qa/v16/advanced.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/advanced.log" 2>&1 & advanced=$!
+          (node qa/confirmation/x-selected-draft.cjs "$RUNNER_TEMP/dev" && node qa/v16/return-post.cjs "$RUNNER_TEMP/dev" && node qa/v16/sidebar-review.cjs "$RUNNER_TEMP/dev" && node qa/v16/side-results.cjs "$RUNNER_TEMP/dev") > "$RUNNER_TEMP/xflow.log" 2>&1 & xflow=$!
+          for provider in atria agnes; do (node qa/v16/request-failure.cjs "$RUNNER_TEMP/dev" "$provider" && node qa/v16/stop-wait.cjs "$RUNNER_TEMP/dev" "$provider" && node qa/v16/provider-access.cjs "$RUNNER_TEMP/dev" "$provider") > "$RUNNER_TEMP/$provider.log" 2>&1 & echo "$!" > "$RUNNER_TEMP/$provider.pid"; done
+          (node qa/v16/bulk-favorites.cjs "$RUNNER_TEMP/dev" && node qa/v16/groups.cjs "$RUNNER_TEMP/dev" && node qa/v16/group-manage.cjs "$RUNNER_TEMP/dev" && node qa/v16/group-export.cjs "$RUNNER_TEMP/dev") > "$RUNNER_TEMP/bulk.log" 2>&1 & bulk=$!
+          node qa/v16/surfaces.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/ui.log" 2>&1 & ui=$!
+          node qa/v16/library-overview.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/overview.log" 2>&1 & overview=$!
+          rc=0; wait "$units" || rc=1; cat "$RUNNER_TEMP/units.log"; grep -Fxq '# pass 22' "$RUNNER_TEMP/units.log" || rc=1; grep -Fxq '# skipped 0' "$RUNNER_TEMP/units.log" || rc=1
+          for lane in nav search prefs; do wait "$(cat "$RUNNER_TEMP/$lane.pid")" || rc=1; cat "$RUNNER_TEMP/$lane.log"; grep -Fxq "PASS A1 $lane" "$RUNNER_TEMP/$lane.log" || rc=1; done
+          wait "$native" || rc=1; cat "$RUNNER_TEMP/native.log"; grep -Fxq "PASS native popup-to-side-panel; settings opened; tab IDs unchanged" "$RUNNER_TEMP/native.log" || rc=1
+          wait "$tone" || rc=1; cat "$RUNNER_TEMP/tone.log"; for m in 自然 赞同 提问 幽默 专业 override-isolated future-readonly; do grep -Fxq "PASS tone $m" "$RUNNER_TEMP/tone.log" || rc=1; done
+          wait "$guide" || rc=1; cat "$RUNNER_TEMP/guide.log"; grep -Fxq "PASS A3 guide steps, detour, focus, skip, finish, replay and isolation" "$RUNNER_TEMP/guide.log" || rc=1
+          wait "$summary" || rc=1; cat "$RUNNER_TEMP/summary.log"; grep -Fxq "PASS A4 privacy aggregate, refresh, isolation and unavailable" "$RUNNER_TEMP/summary.log" || rc=1
+          wait "$peek" || rc=1; cat "$RUNNER_TEMP/peek.log"; grep -Fxq 'PASS B1 candidate translation peek' "$RUNNER_TEMP/peek.log" || rc=1
+          wait "$xflow" || rc=1; cat "$RUNNER_TEMP/xflow.log"; for m in pick1 pick2 pick3 occupied ambiguous spent edited-preview navigate; do grep -Fxq "PASS x-flow $m" "$RUNNER_TEMP/xflow.log" || rc=1; done
+          for provider in atria agnes; do wait "$(cat "$RUNNER_TEMP/$provider.pid")" || rc=1; cat "$RUNNER_TEMP/$provider.log"; for mode in 401 403 402 429 503 418 offline network timeout BODY OUTPUT_LIMIT NO_COMPLETE_ANSWER EMPTY FORMAT COUNT PAIR DUPLICATE VALID; do grep -Fxq "PASS failure $provider $mode" "$RUNNER_TEMP/$provider.log" || rc=1; done; done
+          wait "$bulk" || rc=1; cat "$RUNNER_TEMP/bulk.log"; grep -Fxq 'PASS B4 bulk favorites, cancellation, undo, conflicts and persistence' "$RUNNER_TEMP/bulk.log" || rc=1
+          grep -Fxq 'PASS B5 saved groups, reload, duplicates, stale selection and disabled storage' "$RUNNER_TEMP/bulk.log" || rc=1
+          grep -Fxq "PASS B6 rename and remove without deleting records" "$RUNNER_TEMP/bulk.log" || rc=1
+          grep -Fxq "PASS B7 scoped real download, cancellation, minimal fields and stale snapshot" "$RUNNER_TEMP/bulk.log" || rc=1
+          for provider in atria agnes; do for phase in preflight request body; do grep -Fxq "PASS stop $provider $phase" "$RUNNER_TEMP/$provider.log" || rc=1; done; done
+          for mode in valid edited reopened navigated; do grep -Fxq "PASS B9 return $mode" "$RUNNER_TEMP/xflow.log" || rc=1; done
+          for provider in atria agnes; do grep -Fxq "PASS B10 provider access $provider" "$RUNNER_TEMP/$provider.log" || rc=1; done
+          grep -Fxq "PASS A5 quick navigation, keyboard, IME and focus return" "$RUNNER_TEMP/search.log" || rc=1
+          grep -Fxq "PASS A6 theme system, overrides, reload, dialog and future-readonly" "$RUNNER_TEMP/prefs.log" || rc=1
+          for mode in valid unbound changed newdoc denied unsupported; do grep -Fxq "PASS A7 source $mode" "$RUNNER_TEMP/xflow.log" || rc=1; done
+          grep -Fxq "PASS B11 side results, warnings, replay exclusion and late tab change" "$RUNNER_TEMP/xflow.log" || rc=1
+          grep -Fxq "PASS B12 exact English clipboard, warning, denial and stale selection" "$RUNNER_TEMP/xflow.log" || rc=1
+          wait "$advanced" || rc=1; cat "$RUNNER_TEMP/advanced.log"; grep -Fxq "PASS C1 advanced accordion, jump chips, keyboard, dark, narrow and isolation" "$RUNNER_TEMP/advanced.log" || rc=1
+          wait "$ui" || rc=1; cat "$RUNNER_TEMP/ui.log"; for page in popup current library; do grep -Fxq "PASS UI1 $page" "$RUNNER_TEMP/ui.log" || rc=1; done
+          wait "$overview" || rc=1; cat "$RUNNER_TEMP/overview.log"; grep -Fxq "PASS UI2 library empty, totals, filtered results, narrow layout and keyboard jumps" "$RUNNER_TEMP/overview.log" || rc=1
+          grep -Fxq "PASS B13 bilingual, English-only, warning and reset" "$RUNNER_TEMP/xflow.log" || rc=1
+          exit "$rc"
