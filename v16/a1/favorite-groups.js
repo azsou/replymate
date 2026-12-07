@@ -2,7 +2,7 @@
 function rmGroupAdd(s,req){
  const name=rmGroupName(req.name),ids=req.ids;
  if(!s.enabled||!name||!Array.isArray(ids)||!ids.length||ids.length>500)return {ok:false};
- const wanted=new Set(req.ids),rows=s.rows.filter(r=>wanted.has(r.id));
+ const wanted=new Set(ids),rows=s.rows.filter(r=>wanted.has(r.id));
  if(wanted.size!==ids.length||rows.length!==ids.length||rows.some(r=>r.star!==true||r.groups!==undefined&&(!Array.isArray(r.groups)||!r.groups.every(g=>typeof g==='string'))))return {ok:false};
  const add=rows.filter(r=>!r.groups?.includes(name));if(add.some(r=>(r.groups?.length||0)>=20))return {ok:false};
  for(const r of add)r.groups=[...(r.groups||[]),name];if(add.length)delete s.undoGate;
