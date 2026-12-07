@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 C15 开发预览',version_name='0.1.105 v16 C15 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 F5 开发预览',version_name='0.1.105 v16 F5 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · C15'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · F5'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -174,7 +174,11 @@ overlay('panel.html','</style>','#notice-unread-badge{display:inline-block;margi
 overlay('panel.html','</style>','.notice-unread-dot{display:inline-block;inline-size:.5em;block-size:.5em;border-radius:50%;background:#9f1239;margin-inline-start:.45em;vertical-align:middle}@media(forced-colors:active){.notice-unread-dot{border:1px solid CanvasText}}</style>')
 overlay('workspace.js',"el('p','当前版本：未提供，没有入口。',panel);","if(i===0){el('p','AI 截图分析未提供。本地裁图只处理你选入的 PNG，不截图、不识别、不上传。',panel);btn('adv-local-crop','打开本地 PNG 裁图页',()=>chrome.tabs.create({url:chrome.runtime.getURL('crop.html')}),panel);}else el('p','当前版本：未提供，没有入口。',panel);")
 overlay('workspace.js',"if(id==='data')btn('notice-data'","if(id==='crop')btn('notice-local-crop','打开本地 PNG 裁图页',()=>chrome.tabs.create({url:chrome.runtime.getURL('crop.html')}),card);if(id==='data')btn('notice-data'")
+overlay('crop.html','</fieldset><button id="clear"','<button type="button" id="reset-selection" disabled>清除选区，保留原图</button></fieldset><button id="clear"')
+overlay('crop.js',"['clear','fields','preview']","['clear','fields','preview','reset-selection']")
+overlay('crop.js',"$('preview').disabled=!r;","$('reset-selection').disabled=!ids.some(k=>$(k).value!=='');$('preview').disabled=!r;")
+overlay('crop.js',"$('clear').onclick=","$('reset-selection').onclick=()=>{if($('fields').disabled)return;drag=null;for(const k of ids)$(k).value='';update();$('status').textContent='选区与预览已清除，原图已保留。';$('x').focus();};$('clear').onclick=")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='3cfa33e6f21f4327ab1059466d585665d324bf3fbe17058fdf24ad00fca33eee'
+assert h=='0543e7b51d25c4e98c54daaceb8eec2ce8be081bb068d1fa8a84102385bcba41'
