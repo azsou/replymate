@@ -77,7 +77,7 @@ overlay('current.html','<output id="msg"','<button id="returnPost" type="button"
 f['current.js']=(here/'return-post.js').read_bytes()+b'\n'+f['current.js']
 overlay('current.js',"say(out.result?'HTTP 200", "if(out.result&&!dead)rmOfferReturn($('returnPost'),{allowed:()=>!dead&&snap?.ticket===ticket,verify:async()=>{const v=await inPost(k=>globalThis.RMCurrent?.canReturn(k)===true,[ticket]);return v?.documentId===doc&&v.result===true},activate:()=>chrome.tabs.update(tabId,{active:true}),report:say});say(out.result?'HTTP 200")
 overlay('current.js','手动切回 X 查看。','可以返回原帖查看。')
-overlay('current.js','dead=usedtrue;waitGate',"$('returnPost').hidden=$('returnPost').disabled=true;dead=usedtrue;waitGate")
+overlay('current.js','dead=used=true;waitGate',"$('returnPost').hidden=$('returnPost').disabled=true;dead=used=true;waitGate")
 overlay('workspace.js',"btn('library','打开本机记录管理'", "rmMountAccess();btn('library','打开本机记录管理'")
 f['workspace.js']=(here/'provider-access.js').read_bytes()+b'\n'+f['workspace.js']
 f['current.js']+=b"\nchrome.permissions.onRemoved?.addListener(change=>{if(!dead&&change.origins?.includes(new URL(R.url).origin+'/*'))invalidate();});\n"
