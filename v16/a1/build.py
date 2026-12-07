@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 B18 开发预览',version_name='0.1.105 v16 B18 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 B19 开发预览',version_name='0.1.105 v16 B19 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · B18'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · B19'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -148,7 +148,11 @@ overlay('panel.html','<script src="workspace.js">','<script src="logic.js"></scr
 overlay('panel.js','},canReturn(k){',"},async sideStar(url,prior,i){const rows=globalThis.RMCurrent?.sideRows?.();if(demo||location.href!==url||!rows||!Number.isInteger(i)||i<0||i>=3||rows[i][2]||JSON.stringify(rows)!==JSON.stringify(prior))return 'STALE';try{const [en,zh]=rows[i];const r=await L.localLibrary('star','x:'+targetId,{value:true,en,zh});return r?.star===true?'OK':r?.error==='DISABLED'?'DISABLED':'UNKNOWN';}catch{return 'UNKNOWN';}},canReturn(k){")
 # B18: never treat stored source text as a URL. Only link an exact X post ID.
 overlay('library.js',"item.append(label);for(const text", "item.append(label);const sourceMatch=typeof v.source==='string'&&/^x:([1-9][0-9]{0,19})$/.exec(v.source);if(sourceMatch&&sourceMatch[0]===v.source){const a=document.createElement('a');a.className='rm-source-link';a.href='https://x.com/i/web/status/'+sourceMatch[1];a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.textContent='打开 X 原帖 '+sourceMatch[1]+'（新标签页）';item.append(a);}for(const text")
+# B19: share the exact local source predicate between visible rows and list exports.
+overlay('library-export.js',"(!q||norm(v.en).includes(q)||norm(v.zh).includes(q))", "(q.startsWith('x:')?(/^x:[1-9][0-9]{0,19}$/.test(q)&&v.source===q):(!q||norm(v.en).includes(q)||norm(v.zh).includes(q)))")
+overlay('library.js',"item.append(a);}for(const text", "item.append(a);const focusSource=document.createElement('button');focusSource.type='button';focusSource.className='rm-same-post';focusSource.textContent='只看同帖';focusSource.onclick=e=>{if(!e.isTrusted)return;by('filter').value='x:'+sourceMatch[1];by('filter').oninput();by('filter').focus();};item.append(focusSource);}for(const text")
+overlay('library.html','输入英文或中文','英文、中文或 x:帖子编号')
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='0ad69fb0ca452c1f2cf771dafea043adad864e8556b62f88683681a6c87fb7eb'
+assert h=='4866c41b35539020584bd322470a0082b657b0cb160b1788c9f7b68f41a62d3e'
