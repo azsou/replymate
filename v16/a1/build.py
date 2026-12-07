@@ -1,13 +1,13 @@
 from pathlib import Path
 import json,zipfile,hashlib,sys
 here=Path(__file__).resolve().parent;root=here.parents[1]/'extension';f={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};assert len(f)==20
-m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 F7 开发预览',version_name='0.1.105 v16 F7 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
+m=json.loads(f['manifest.json']);m.update(name='ReplyMate · v16 F8 开发预览',version_name='0.1.105 v16 F8 dev',side_panel={'default_path':'panel.html'});assert 'sidePanel' not in m['permissions'];m['permissions'].append('sidePanel');f['manifest.json']=json.dumps(m,ensure_ascii=False,indent=2).encode();tag=b'<script src="popup.js"></script>';assert f['popup.html'].count(tag)==1;f['popup.html']=f['popup.html'].replace(tag,'<button id="workspace" disabled>打开开发侧栏</button>'.encode()+tag+b'<script src="entry.js"></script>');
 for n in ['panel.html','workspace.js','entry.js']:f[n]=(here/n).read_bytes()
 s=(here/'shell-contract.cjs').read_text();assert s.count('module.exports=')==1;f['contract.js']=('(()=>{'+s.replace('module.exports=','globalThis.RMNav=')+'})();').encode()
 # This is a development overlay. Never modify the frozen extension/ tree.
 f['current.html']=f['current.html'].replace(b'<script src="current.js">',b'<script src="contract.js"></script><script src="current.js">');assert f['current.html'].count(b'contract.js')==1
 old="$('tone').value='自然';";new="let initialTone='自然';try{initialTone=RMNav.settings(JSON.parse(localStorage.getItem('replymate.dev.a1.preferences'))).value.tone}catch{}$('tone').value=initialTone;$('toneStatus').textContent=initialTone+'；本次可改，尚未发送。';";text=f['current.js'].decode();assert text.count(old)==1;f['current.js']=text.replace(old,new).encode()
-f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · F7'.encode());
+f['panel.html']=f['panel.html'].replace('开发预览 · A1'.encode(),'开发预览 · F8'.encode());
 f['privacy-summary.js']=(here/'privacy-summary.js').read_bytes()
 f['library-worker.js']+=b"\nimportScripts('privacy-summary.js');\n"
 # Development-only display overlay; frozen RC3 panel.js stays unchanged.
@@ -188,7 +188,13 @@ overlay('crop.html','id="h" type="number"','id="h" aria-describedby="bounds" typ
 overlay('crop.js',"for(const k of ids)$(k).value='';for(const k of ['view'","for(const k of ids){$(k).value='';$(k).removeAttribute('aria-invalid');} $('bounds').hidden=true;$('bounds').textContent='';for(const k of ['view'")
 overlay('crop.js',"$('view').hidden=false;$('fields')","$('bounds').textContent=`原图 ${w} × ${h} 像素。左、上从 0 开始；宽、高至少为 1，选区不能超出原图。`;$('bounds').hidden=false;$('view').hidden=false;$('fields')")
 overlay('crop.js','const r=rect();out.width',"const r=rect();const [x,y,w,h]=ids.map(k=>$(k).valueAsNumber);for(const [i,ok] of [Number.isSafeInteger(x)&&x>=0&&x<src.width,Number.isSafeInteger(y)&&y>=0&&y<src.height,Number.isSafeInteger(w)&&w>0&&w<=src.width&&!(x>=0&&x<src.width&&x+w>src.width),Number.isSafeInteger(h)&&h>0&&h<=src.height&&!(y>=0&&y<src.height&&y+h>src.height)].entries()){const e=$(ids[i]);if(e.validity.badInput||(e.value!==''&&!ok))e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');}out.width")
+overlay('crop.html','<h2>选区预览</h2>','<h2>选区预览</h2><p id="preview-rect"></p>')
+overlay('crop.html','aria-describedby="copy-note"','aria-describedby="preview-rect copy-note"')
+overlay('crop.html','aria-describedby="save-note"','aria-describedby="preview-rect save-note"')
+overlay('crop.js','function wipe(text){revision++;',"function wipe(text){$('preview-rect').textContent='';revision++;")
+overlay('crop.js','function update(){revision++;',"function update(){$('preview-rect').textContent='';revision++;")
+overlay('crop.js',"$('result').hidden=false;$('status').textContent='只预览","$('preview-rect').textContent=`预览范围：左 ${r[0]}、上 ${r[1]}；宽 ${r[2]} × 高 ${r[3]} 像素。`;$('result').hidden=false;$('status').textContent='只预览")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='ccfeca2d22ddc2accaefc108e204329b33b834d69bf067fe59b463fa85c3374c'
+assert h=='f512fdfb8ba25e8725199ae22105f07f6a1b60bc0cde3bf5153f377f9f38df7e'
