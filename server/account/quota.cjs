@@ -19,4 +19,20 @@ function factory(db,now,sessionBound){
 function create(db,{now=Date.now}={}){return factory(db,now,false);}
 // Internal use only. Account comes exclusively from the live session row, never request fields.
 function forSession(db,{now=Date.now}={}){return factory(db,now,true);}
-module.exports={schema,create,forSession};
+// Trusted maintenance adapter, never an HTTP endpoint. Caller supplies both UTC boundaries;
+// this module does not select plans, schedule resets, change limits, or remove deduplication history.
+function periodAdvance(db,{now=Date.now}={}){
+ const change=db.prepare(`UPDATE rm_accounts SET quota_used=0,quota_reset=?
+   WHERE id=? AND status='active' AND quota_reset=?`);
+ const utc=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(s))return NaN;
+   const ms=Date.parse(s);return Number.isFinite(ms)&&new Date(ms).toISOString()===s.replace(/(\d{2})Z$/,(m,ss)=>s.includes('.')?m:ss+'.000Z')?ms:NaN;};
+ return function advance(subject,expected,next){
+   const start=utc(expected),end=utc(next);
+   if(typeof subject!=='string'||!subject.length||subject.length>256||!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return {status:'invalid'};
+   db.exec('BEGIN IMMEDIATE');try{const ms=now();let status='outside_window';
+     if(Number.isSafeInteger(ms)&&ms>=0&&start<=ms&&ms<end)status=change.run(next,subject,expected).changes===1?'advanced':'unchanged';
+     db.exec('COMMIT');return {status};
+   }catch(e){db.exec('ROLLBACK');throw e;}
+ };
+}
+module.exports={schema,create,forSession,periodAdvance};
