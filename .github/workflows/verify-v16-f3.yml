@@ -19,6 +19,12 @@ jobs:
           echo "SETUP_START=$(date +%s)" >> "$GITHUB_ENV"
           echo "RUNNER_IMAGE=${ImageVersion:-unknown}" >> "$GITHUB_ENV"
           echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/rm-pw-browsers" >> "$GITHUB_ENV"
+      - name: Set up pinned Node for SQLite account checks
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.16.0'
+      - name: Check runtime and SQLite before installing browser tools
+        run: node -e "if(process.versions.node!=='22.16.0') process.exit(1); const {DatabaseSync}=require('node:sqlite'); const db=new DatabaseSync(':memory:'); db.close()"
       - name: Install fixed Playwright package
         run: npm install --prefix "$RUNNER_TEMP/browser-tools" --no-audit --no-fund --ignore-scripts playwright@1.58.2
       - name: Restore exact Chromium distribution only
@@ -43,7 +49,7 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
         run: |
           set -eu
-          ( . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use 22 >/dev/null && node --test v16/a1/shell-contract.test.cjs qa/account/state.test.cjs qa/account/sqlite.test.cjs ) > "$RUNNER_TEMP/units.log" 2>&1 & units=$!
+          node --test v16/a1/shell-contract.test.cjs qa/account/state.test.cjs qa/account/sqlite.test.cjs > "$RUNNER_TEMP/units.log" 2>&1 & units=$!
           for lane in nav search prefs; do (node v16/a1/browser.cjs "$RUNNER_TEMP/dev" "$lane" && { if [ "$lane" = search ]; then node qa/v16/quick-nav.cjs "$RUNNER_TEMP/dev"; elif [ "$lane" = prefs ]; then node qa/v16/theme.cjs "$RUNNER_TEMP/dev"; fi; }) > "$RUNNER_TEMP/$lane.log" 2>&1 & echo "$!" > "$RUNNER_TEMP/$lane.pid"; done
           xvfb-run -a node qa/v16/native-entry.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/native.log" 2>&1 & native=$!
           node qa/v16/default-tone.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/tone.log" 2>&1 & tone=$!
