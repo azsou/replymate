@@ -284,7 +284,9 @@ overlay('panel.js','const nearCaret=t=>','const nearCaret=(t,limit=2)=>')
 overlay('panel.js','n.substringData(Math.max(0,k-2),Math.min(k,2))','n.substringData(Math.max(0,k-limit),Math.min(k,limit))')
 overlay('panel.js','(e.data?han.test(e.data):(!commit&&nearCaret(t)))','(e.data?(han.test(e.data)||(!commit&&insert&&/^[\\x20-\\x7e]+$/.test(e.data)&&nearCaret(t,24))):(!commit&&nearCaret(t)))')
 f['manifest.json']=json.dumps(dict(json.loads(f['manifest.json']),version_name='0.1.105 v16 OCR3 dev RT8'),ensure_ascii=False,indent=2).encode()
+overlay('panel.js',"sel.value==='off'?'本地提示已关闭。':'只显示本地提示，未授权模型。'","sel.value==='off'?'本地提示已关闭。':sel.value==='manual'?'手动模式：在回复框按 Alt+Enter 显示核对按钮，中英文均可。不会自动生成。':'中文或中文后接短英文会在停顿后提示；纯英文不自动提示，可改用手动 Alt+Enter。不会自动生成。'")
+f['manifest.json']=json.dumps(dict(json.loads(f['manifest.json']),version_name='0.1.105 v16 OCR3 dev RT9'),ensure_ascii=False,indent=2).encode()
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='eab361f77739f6d9e52922f04c3fcd1688d9fa5a19d8f598d4465a9fc4a8d67f'
+assert h=='ac272bc8442e7dc013876145f470434b109d52efe021b167513627b3733b408c'
