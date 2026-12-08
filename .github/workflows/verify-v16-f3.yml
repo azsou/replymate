@@ -49,7 +49,7 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
         run: |
           set -eu
-          node --test v16/a1/shell-contract.test.cjs qa/account/state.test.cjs qa/account/sqlite.test.cjs qa/account/lifecycle.test.cjs qa/account/quota.test.cjs qa/account/notice-inbox.test.cjs > "$RUNNER_TEMP/units.log" 2>&1 & units=$!
+          node --test v16/a1/shell-contract.test.cjs qa/account/state.test.cjs qa/account/sqlite.test.cjs qa/account/lifecycle.test.cjs qa/account/quota.test.cjs qa/account/notice-inbox.test.cjs qa/account/sync-consent.test.cjs > "$RUNNER_TEMP/units.log" 2>&1 & units=$!
           for lane in nav search prefs; do (node v16/a1/browser.cjs "$RUNNER_TEMP/dev" "$lane" && { if [ "$lane" = search ]; then node qa/v16/quick-nav.cjs "$RUNNER_TEMP/dev"; elif [ "$lane" = prefs ]; then node qa/v16/theme.cjs "$RUNNER_TEMP/dev"; fi; }) > "$RUNNER_TEMP/$lane.log" 2>&1 & echo "$!" > "$RUNNER_TEMP/$lane.pid"; done
           xvfb-run -a node qa/v16/native-entry.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/native.log" 2>&1 & native=$!
           node qa/v16/default-tone.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/tone.log" 2>&1 & tone=$!
@@ -62,7 +62,7 @@ jobs:
           (node qa/v16/bulk-favorites.cjs "$RUNNER_TEMP/dev" && node qa/v16/groups.cjs "$RUNNER_TEMP/dev" && node qa/v16/group-manage.cjs "$RUNNER_TEMP/dev" && node qa/v16/group-export.cjs "$RUNNER_TEMP/dev") > "$RUNNER_TEMP/bulk.log" 2>&1 & bulk=$!
           xvfb-run -a node qa/v16/surfaces.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/ui.log" 2>&1 & ui=$!
           node qa/v16/library-overview.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/overview.log" 2>&1 & overview=$!
-          rc=0; wait "$units" || rc=1; cat "$RUNNER_TEMP/units.log"; grep -Fxq '# pass 80' "$RUNNER_TEMP/units.log" || rc=1; grep -Fxq '# skipped 0' "$RUNNER_TEMP/units.log" || rc=1
+          rc=0; wait "$units" || rc=1; cat "$RUNNER_TEMP/units.log"; grep -Fxq '# pass 83' "$RUNNER_TEMP/units.log" || rc=1; grep -Fxq '# skipped 0' "$RUNNER_TEMP/units.log" || rc=1
           for lane in nav search prefs; do wait "$(cat "$RUNNER_TEMP/$lane.pid")" || rc=1; cat "$RUNNER_TEMP/$lane.log"; grep -Fxq "PASS A1 $lane" "$RUNNER_TEMP/$lane.log" || rc=1; done
           wait "$native" || rc=1; cat "$RUNNER_TEMP/native.log"; grep -Fxq "PASS native popup-to-side-panel; settings opened; tab IDs unchanged" "$RUNNER_TEMP/native.log" || rc=1
           wait "$tone" || rc=1; cat "$RUNNER_TEMP/tone.log"; for m in 自然 赞同 提问 幽默 专业 override-isolated future-readonly; do grep -Fxq "PASS tone $m" "$RUNNER_TEMP/tone.log" || rc=1; done
