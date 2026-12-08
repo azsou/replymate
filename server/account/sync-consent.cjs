@@ -1,7 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
 // Internal preference only. It never accepts or transfers sync payloads.
-const schema='CREATE TABLE rm_sync_consent(account_id TEXT PRIMARY KEY NOT NULL REFERENCES rm_accounts(id) ON DELETE CASCADE)';
+const schema='CREATE TABLE rm_sync_consent(account_id TEXT PRIMARY KEY NOT NULL REFERENCES rm_accounts(id) ON DELETE CASCADE); CREATE TRIGGER rm_sync_consent_delete AFTER DELETE ON rm_accounts BEGIN DELETE FROM rm_sync_consent WHERE account_id=OLD.id; END';
 function create(db,{now=Date.now}={}){
  const subject=db.prepare(`SELECT a.id,a.status,a.can_sync,EXISTS(SELECT 1 FROM rm_sync_consent c WHERE c.account_id=a.id) AS opted FROM rm_sessions s JOIN rm_accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?`);
  const enable=db.prepare('INSERT INTO rm_sync_consent(account_id) VALUES(?) ON CONFLICT(account_id) DO NOTHING'), disable=db.prepare('DELETE FROM rm_sync_consent WHERE account_id=?');
