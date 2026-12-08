@@ -266,7 +266,12 @@ overlay('crop.js','function wipe(text){resetOcr();','function wipe(text){dropVis
 overlay('crop.js','function update(){resetOcr();','function update(){dropVision();resetOcr();')
 overlay('crop.js','previewArea=r.slice();revision++;','dropVision();previewArea=r.slice();revision++;')
 f['manifest.json']=json.dumps(dict(json.loads(f['manifest.json']),version_name='0.1.105 v16 OCR3 dev VISION1'),ensure_ascii=False,indent=2).encode()
+overlay('crop.js','vc.onclick=e=>','vc.onclick=async e=>')
+overlay('crop.js','dropVision(`已核对一次（本地演练），未发送给 ${receivers[t.id]}。再次操作须重新核对。`);',"dropVision('正在本地检查请求格式，未发送。');const sequence=vsn;try{const raw=new Uint8Array(await t.blob.arrayBuffer());if(sequence!==vsn||revision!==t.rev||epoch!==t.ep||vs.value!==t.id||document.hidden||!exportArea())return;const model=t.id==='agnes'?'agnes-3.0-flash':'Atria-Dawn';let parts=[];for(let i=0;i<raw.length;i+=16384)parts.push(String.fromCharCode(...raw.subarray(i,i+16384)));const uri='data:image/png;base64,'+btoa(parts.join(''));const prompt='仅描述所选图片中可见的内容；不推断身份。';const body={model,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:uri}}]}],stream:false};const bytes=new TextEncoder().encode(JSON.stringify(body)).length;vm.textContent=`已核对一次（本地演练），未发送给 ${receivers[t.id]}。模型 ${model}；选区 PNG ${raw.length} 字节；请求 ${bytes} 字节。再次操作须重新核对。`;}catch{if(sequence===vsn)dropVision('请求未能在本机准备，未发送、未重试。');}")
+overlay('crop.js','无原图、OCR 文字、帖子或网址。',"无原图、OCR 文字、帖子或网址。模型：${id==='agnes'?'agnes-3.0-flash':'Atria-Dawn'}。固定说明：仅描述所选图片中可见的内容；不推断身份。")
+overlay('crop.html','本版不会调用模型。','本版只在内存组装请求，不调用模型，也不把选区上传为公开链接。')
+f['manifest.json']=json.dumps(dict(json.loads(f['manifest.json']),version_name='0.1.105 v16 OCR3 dev VISION2'),ensure_ascii=False,indent=2).encode()
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='447bf083ed200f950d6b114d303b68e435e0d3a42d6bf148f864c64c5983d54e'
+assert h=='2d54b77df8f05d465602d32a723567ecf80b7fe91c000f986389cc47a06bd20d'
