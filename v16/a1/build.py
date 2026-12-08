@@ -298,7 +298,10 @@ overlay('workspace.js',"block.textContent=row.en+' / '+row.zh;out.append(block);
 overlay('library-worker.js','chrome.extension.inIncognitoContext||Object.keys(req).length!==2',"chrome.extension.inIncognitoContext||typeof req.favorites!=='boolean'||Object.keys(req).length!==3")
 overlay('library-worker.js','if(norm(r.en).includes(term)||norm(r.zh).includes(term))items.push','if((!req.favorites||r.star===true)&&(norm(r.en).includes(term)||norm(r.zh).includes(term)))items.push')
 f['manifest.json']=json.dumps(dict(json.loads(f['manifest.json']),version_name='0.1.105 v16 OCR3 dev SEARCH2'),ensure_ascii=False,indent=2).encode()
+overlay('library-worker.js','items.push({en:r.en,zh:r.zh});','{const match=/^x:([1-9][0-9]{0,19})$/.exec(r.source);items.push({en:r.en,zh:r.zh,postId:match&&match[0]===r.source?match[1]:null});}')
+overlay('workspace.js','out.append(block,copy);',"out.append(block,copy);if(typeof row.postId==='string'&&row.postId.length<=20&&/^[1-9]/.test(row.postId)&&!(/[^0-9]/.test(row.postId))){const link=document.createElement('a');link.textContent='打开 X 原帖 '+row.postId+'（新标签页）';link.href='https://x.com/i/web/status/'+row.postId;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';out.append(link);}")
+f['manifest.json']=json.dumps(dict(json.loads(f['manifest.json']),version_name='0.1.105 v16 OCR3 dev SEARCH3'),ensure_ascii=False,indent=2).encode()
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='3dbfa75072e379eba69ca2cb15d77953e966230faafaec3d36a17893ae8638cf'
+assert h=='867b3020458bdd018f1c0ff33940d6a3ecc78bc82e01004397f3e582f30ad2f4'
