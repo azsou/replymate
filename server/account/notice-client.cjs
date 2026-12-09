@@ -22,5 +22,7 @@ module.exports=function noticeClient(send){
   countRequest=()=>request('GET',base+'/unread-count');
   return view.connect(after=>request('GET',after===undefined?base:base+'?after='+after),id=>request('POST',base+'/'+id+'/read'));
  }
- return {...view,connect,disconnect,unreadCount};
+ async function list(op){const e=epoch;const result=await view[op]();if(e===epoch&&countRequest&&result.state==='sign_in')disconnect();return e!==epoch&&result.state!=='sign_in'?{state:'discarded',rows:[],next:null}:result;}
+ async function markVisible(id){const e=epoch;const result=await view.markVisible(id);if(e!==epoch)return 'discarded';if(result==='sign_in')disconnect();else if(result==='confirmed')++sequence;return result;}
+ return {snapshot:view.snapshot,refresh:()=>list('refresh'),more:()=>list('more'),markVisible,connect,disconnect,unreadCount};
 };
