@@ -1,5 +1,6 @@
 'use strict';
 const makeRestore=require('./sync-appearance-restore.cjs');
+const snapshot=require('./sync-appearance.cjs');
 const makeReview=require('./sync-appearance-review.cjs');
 const makeLogout=require('./logout-client.cjs');
 const makeNotices=require('./notice-client.cjs');
@@ -64,5 +65,19 @@ module.exports=function sessionClient(send,local=null){
   if(r.status!=='review')return r;
   return {status:'review',local:r.local,remote:r.remote,confirm:()=>owner.confirm(r.generation)};
  }
- return {previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
+ // Capture and recheck the approved local fields, not a caller-supplied or mutable preview.
+ async function previewLocalSave(){
+  const owner=review;if(!owner)return {status:'sign_in'};if(!local)return {status:'unavailable'};if(consentBusy)return {status:'busy'};
+  cancelAppearance();const readSnapshot=()=>{try{return snapshot(local.readLocal());}catch{return null;}};
+  const before=readSnapshot();if(!before)return {status:'invalid_local'};
+  const r=await owner.prepare(before);if(owner!==review)return {status:'stale'};if(r.status!=='review')return r;
+  let used=false;
+  return {status:'review',local:r.local,remote:r.remote,confirm:async()=>{
+   if(used||owner!==review)return {status:'stale'};used=true;
+   const current=readSnapshot();if(!current)return {status:'invalid_local'};
+   if(current.mode!==before.mode||current.density!==before.density||current.accent!==before.accent)return {status:'local_changed'};
+   return owner.confirm(r.generation);
+  }};
+ }
+ return {previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
 };
