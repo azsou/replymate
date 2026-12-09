@@ -310,7 +310,9 @@ helper="function rmInvalidateAppearancePreview(){const note=document.getElementB
 overlay('workspace.js','function rmThemeControls(){',static_module('rmPreviewShape',shape)+static_module('rmReadPreview',reader)+helper+'function rmThemeControls(){rmLocalPreviewControl();')
 overlay('workspace.js',"function rmNoticeCenter(){el('p','仅显示随扩展附带的功能说明，不接收服务器公告。状态只保存在这个浏览器。');","function rmNoticeCenter(){const account=el('details','');account.id='account-notice-connection';el('summary','账号通知：未连接',account);el('p','此版本尚未连接账号收件箱，不会读取或推送账号通知。',account);el('h2','本机功能通知');el('p','以下是随扩展附带的功能说明。筛选和已读操作只影响本机。');")
 overlay('workspace.js',"title.textContent='通知';title.setAttribute('aria-label',s?(n?`通知，${n} 条未读`:'通知，没有未读通知'):'通知，状态无法读取')","title.textContent='本机通知';title.setAttribute('aria-label',s?(n?`本机通知，${n} 条未读`:'本机通知，没有未读通知'):'本机通知，状态无法读取')")
+overlay('workspace.js',"btn('notice-all-read','全部标为已读'","btn('notice-all-read','本机通知全部标为已读'")
+overlay('workspace.js',"btn('notice-clear','清空通知'","btn('notice-clear','清空本机通知'")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='ed4b427806cc292696e3ae39c19afd53e081fe2030adeef881ab4fb1e75db6a0'
+assert h=='f78a68235908ad6f3db85677bc37b6bfb86251fcbc68d23a33e8218ed427159f'
