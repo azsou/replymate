@@ -4,10 +4,23 @@ const sessionView=require('./notice-session-view.cjs');
 module.exports=function noticeClient(send){
  if(typeof send!=='function')throw TypeError('notice transport required');
  const view=sessionView(),base='/v1/account/notices';
+ let countRequest=null,epoch=0,sequence=0;
+ function disconnect(){++epoch;countRequest=null;view.disconnect();}
+ async function unreadCount(){
+  if(!countRequest)return {state:'sign_in'};
+  const current=epoch,seq=++sequence;let res;try{res=await countRequest();}catch{}
+  if(epoch!==current||seq!==sequence)return {state:'discarded'};
+  if(res?.status===401){disconnect();return {state:'sign_in'};}
+  const body=res?.body;
+  if(res?.status!==200||body?.version!==1||!Number.isSafeInteger(body.unread)||body.unread<0)return {state:'unavailable'};
+  return {state:'ready',unread:body.unread};
+ }
  function connect(token){
-  if(typeof token!=='string'||token.length!==68||!/^rm1_[a-f0-9]{64}$/.test(token)){view.disconnect();return false;}
+  disconnect();
+  if(typeof token!=='string'||token.length!==68||!/^rm1_[a-f0-9]{64}$/.test(token)){return false;}
   const request=(method,url)=>send({method,url,headers:{authorization:'Bearer '+token}});
+  countRequest=()=>request('GET',base+'/unread-count');
   return view.connect(after=>request('GET',after===undefined?base:base+'?after='+after),id=>request('POST',base+'/'+id+'/read'));
  }
- return {...view,connect};
+ return {...view,connect,disconnect,unreadCount};
 };
