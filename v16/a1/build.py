@@ -323,7 +323,9 @@ overlay('workspace.js',"msg.textContent='已恢复这条本机通知。'","msg.t
 overlay('workspace.js',"msg.textContent='状态已变化，未撤销。';return;}s[u.id]=u.before;try{","msg.textContent='状态已变化，未撤销。';sel.focus();return;}s[u.id]=u.before;let restored=false;try{")
 overlay('workspace.js',"msg.textContent='已恢复本机通知：'+u.title+'。';}catch{msg.textContent='保存失败，未确认变更。';}draw();sel.focus();}function set(","restored=true;msg.textContent='已恢复本机通知：'+u.title+'。';}catch{msg.textContent='保存失败，未确认变更。';}draw();const heading=restored&&document.getElementById('notice-heading-'+u.id);if(heading){heading.tabIndex=-1;heading.focus();}else sel.focus();}function set(")
 overlay('workspace.js',"heading.id='notice-heading-'+id;card.setAttribute","heading.id='notice-heading-'+id;heading.tabIndex=-1;card.setAttribute")
+overlay('workspace.js','`已将 ${affected} 条通知标为已读。`:`已移除 ${affected} 条通知。`',"`已将 ${affected} 条通知标为已读。`:value==='unread'?`已将 ${affected} 条通知标为未读。`:`已移除 ${affected} 条通知。`")
+overlay('workspace.js',"'标为已读：'+label);btn('notice-remove'+suffix","'标为已读：'+label);else if(s[id]==='read')btn('notice-unread'+suffix,'标为未读',()=>set(id,'unread'),card).setAttribute('aria-label','标为未读：'+label);btn('notice-remove'+suffix")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='b9129d29c5047f5cbe08f69e15bae5e417cfe86c07326c4d358abde64ae2cc83'
+assert h=='cf34f19f81a8f58bea1254355116f69cfc3aa609d782fc5a8ecfd662301aa191'
