@@ -4,12 +4,13 @@ const makeNotices=require('./notice-client.cjs');
 // One owner of connection changes. Expose reads and explicit actions, not the child connect methods.
 module.exports=function sessionClient(send){
  if(typeof send!=='function')throw TypeError('transport required');
- const logout=makeLogout(send);let epoch=0, read=null, sequence=0;
+ const logout=makeLogout(send);let epoch=0, read=null, sequence=0, consentRequest=null, consentBusy=false;
  const notices=makeNotices(async req=>{const id=epoch;const result=await send(req);if(id===epoch&&result?.status===401)disconnect();return result;});
- function disconnect(){epoch++;read=null;notices.disconnect();logout.disconnect();}
+ function disconnect(){epoch++;read=null;consentRequest=null;consentBusy=false;notices.disconnect();logout.disconnect();}
  function connect(token){disconnect();if(!logout.connect(token))return false;if(!notices.connect(token)){disconnect();return false;}
+  consentRequest=method=>send({method,url:'/v1/account/sync-consent',headers:{authorization:'Bearer '+token}});
   read=()=>send({method:'GET',url:'/v1/account/state',headers:{authorization:'Bearer '+token}});return true;}
- function signOut(){epoch++;read=null;notices.disconnect();return logout.logout();}
+ function signOut(){epoch++;read=null;consentRequest=null;consentBusy=false;notices.disconnect();return logout.logout();}
  async function accountState(){
   if(!read)return {status:'sign_in'};
   const id=epoch, serial=++sequence;let response;
@@ -28,5 +29,18 @@ module.exports=function sessionClient(send){
   return {status:'ready',account:{id:ac.id,status:ac.status},plan:b.plan,billing:b.billing,
    quota:{used:q.used,limit:q.limit,remaining:q.remaining,period:q.period,resetAt:q.resetAt},capabilities:{generate:c.generate,syncEligible:c.syncEligible}};
  }
- return {accountState,connect,disconnect,logout:signOut,connected:logout.connected,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
+ // An ambiguous write is never replayed. Caller may explicitly read back the preference.
+ async function consent(method){
+  if(!consentRequest)return {status:'sign_in'};
+  if(consentBusy)return {status:'busy'};
+  consentBusy=true;const id=epoch;let res;
+  try{res=await consentRequest(method);}catch{}finally{if(id===epoch)consentBusy=false;}
+  if(id!==epoch)return {status:'discarded'};
+  if(res?.status===401){disconnect();return {status:'sign_in'};}
+  if(res?.status===403&&res.body?.error==='SYNC_INELIGIBLE')return {status:'ineligible'};
+  const enabled=res?.body?.enabled;
+  if(res?.status===200&&res.body?.version===1&&typeof enabled==='boolean'&&(method==='GET'||enabled===(method==='PUT')))return {status:'ready',enabled};
+  return {status:method==='GET'||[400,403,404,405].includes(res?.status)?'unavailable':'unconfirmed'};
+ }
+ return {readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
 };
