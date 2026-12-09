@@ -327,7 +327,8 @@ overlay('workspace.js','`已将 ${affected} 条通知标为已读。`:`已移除
 overlay('workspace.js',"'标为已读：'+label);btn('notice-remove'+suffix","'标为已读：'+label);else if(s[id]==='read')btn('notice-unread'+suffix,'标为未读',()=>set(id,'unread'),card).setAttribute('aria-label','标为未读：'+label);btn('notice-remove'+suffix")
 overlay('workspace.js',"!all.length?'没有本机功能通知。':'没有未读通知。'","!all.length?'没有本机功能通知。':`本机的 ${all.length} 条功能通知均已读。`")
 overlay('workspace.js',"'查看全部通知（'+all.length+'）'","'查看全部本机通知（'+all.length+'）'")
+overlay('workspace.js',"if(!s){el('p','无法读取通知状态；未覆盖原数据。',host);return;}","if(!s){undo=null;el('p','无法读取通知状态；未覆盖原数据。',host);btn('notice-retry-local','重新读取本机通知',()=>{msg.textContent='';draw();(document.getElementById('notice-retry-local')||sel).focus();},host);return;}")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='8e1f61015781eb19867a0db8f3392a7cf39caa7a41232ea103f3a3a4a72b1f78'
+assert h=='2cd4cddd52aa5acf9c8f972cc8f79e7e32f72e7ee4d2c7f79ab240fc105adcc0'
