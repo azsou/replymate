@@ -301,7 +301,14 @@ f['manifest.json']=json.dumps(dict(json.loads(f['manifest.json']),version_name='
 overlay('library-worker.js','items.push({en:r.en,zh:r.zh});','{const match=/^x:([1-9][0-9]{0,19})$/.exec(r.source);items.push({en:r.en,zh:r.zh,postId:match&&match[0]===r.source?match[1]:null});}')
 overlay('workspace.js','out.append(block,copy);',"out.append(block,copy);if(typeof row.postId==='string'&&row.postId.length<=20&&/^[1-9]/.test(row.postId)&&!(/[^0-9]/.test(row.postId))){const link=document.createElement('a');link.textContent='打开 X 原帖 '+row.postId+'（新标签页）';link.href='https://x.com/i/web/status/'+row.postId;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';out.append(link);}")
 f['manifest.json']=json.dumps(dict(json.loads(f['manifest.json']),version_name='0.1.105 v16 OCR3 dev SEARCH3'),ensure_ascii=False,indent=2).encode()
+account_src=here.parent.parent/'server'/'account'
+shape=(account_src/'sync-appearance.cjs').read_text(); reader=(account_src/'sync-local-appearance.cjs').read_text()
+assert reader.count("require('./sync-appearance.cjs')")==1
+reader=reader.replace("require('./sync-appearance.cjs')",'rmPreviewShape')
+def static_module(name,src):return 'const '+name+'=(()=>{const module={exports:{}};\n'+src+'\nreturn module.exports;})();\n'
+helper="function rmLocalPreviewControl(){\n const button=el('button','预览本机外观（不上传）');button.type='button';button.id='appearance-preview';\n const note=el('p','');note.id='appearance-preview-result';note.setAttribute('role','status');\n button.onclick=()=>{let v=null;try{v=rmReadPreview(localStorage);}catch{}note.textContent=v?'本次预览：'+({system:'跟随系统',dark:'深色',light:'浅色'})[v.mode]+' · '+({compact:'紧凑',standard:'标准',relaxed:'宽松'})[v.density]+' · '+({violet:'靛紫',teal:'青',blue:'蓝',amber:'琥珀',rose:'玫红'})[v.accent]+'。仅在本机显示，未上传。':'无法预览：设置不可读或版本不支持。原设置未改动。';};\n}\n"
+overlay('workspace.js','function rmThemeControls(){',static_module('rmPreviewShape',shape)+static_module('rmReadPreview',reader)+helper+'function rmThemeControls(){rmLocalPreviewControl();')
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='867b3020458bdd018f1c0ff33940d6a3ecc78bc82e01004397f3e582f30ad2f4'
+assert h=='af0cc0335a85fa32537d2e805dc10d65196e3190b7c5892a1fa84b7648e3219c'
