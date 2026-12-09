@@ -325,7 +325,9 @@ overlay('workspace.js',"msg.textContent='已恢复本机通知：'+u.title+'。'
 overlay('workspace.js',"heading.id='notice-heading-'+id;card.setAttribute","heading.id='notice-heading-'+id;heading.tabIndex=-1;card.setAttribute")
 overlay('workspace.js','`已将 ${affected} 条通知标为已读。`:`已移除 ${affected} 条通知。`',"`已将 ${affected} 条通知标为已读。`:value==='unread'?`已将 ${affected} 条通知标为未读。`:`已移除 ${affected} 条通知。`")
 overlay('workspace.js',"'标为已读：'+label);btn('notice-remove'+suffix","'标为已读：'+label);else if(s[id]==='read')btn('notice-unread'+suffix,'标为未读',()=>set(id,'unread'),card).setAttribute('aria-label','标为未读：'+label);btn('notice-remove'+suffix")
+overlay('workspace.js',"!all.length?'没有本机功能通知。':'没有未读通知。'","!all.length?'没有本机功能通知。':`本机的 ${all.length} 条功能通知均已读。`")
+overlay('workspace.js',"'查看全部通知（'+all.length+'）'","'查看全部本机通知（'+all.length+'）'")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='cf34f19f81a8f58bea1254355116f69cfc3aa609d782fc5a8ecfd662301aa191'
+assert h=='8e1f61015781eb19867a0db8f3392a7cf39caa7a41232ea103f3a3a4a72b1f78'
