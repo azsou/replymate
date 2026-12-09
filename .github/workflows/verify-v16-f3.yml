@@ -86,6 +86,7 @@ jobs:
           grep -Fxq "PASS SYNC14 reviewed appearance JSON download, exact four fields, single use and stale block" "$RUNNER_TEMP/prefs.log" || rc=1
           grep -Fxq "PASS SYNC15 exported file preview without applying; malformed, extra fields and oversized rejected" "$RUNNER_TEMP/prefs.log" || rc=1
           grep -Fxq "PASS SYNC16 single explicit mode restore, stale preview blocked and other settings preserved" "$RUNNER_TEMP/prefs.log" || rc=1
+          grep -Fxq "PASS SYNC17 individual density and accent restore, equal fields disabled, review consumed" "$RUNNER_TEMP/prefs.log" || rc=1
           for mode in valid unbound changed newdoc denied unsupported; do grep -Fxq "PASS A7 source $mode" "$RUNNER_TEMP/xflow.log" || rc=1; done
           grep -Fxq "PASS B11 side results, warnings, replay exclusion and late tab change" "$RUNNER_TEMP/xflow.log" || rc=1
           grep -Fxq "PASS B12 exact English clipboard, warning, denial and stale selection" "$RUNNER_TEMP/xflow.log" || rc=1
