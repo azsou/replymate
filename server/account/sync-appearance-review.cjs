@@ -16,7 +16,7 @@ module.exports=function review({read,save}) {
   },
   async confirm(generation){if(closed||writing||!ticket||ticket.generation!==generation)return {status:'stale'};
    const {revision,value}=ticket;ticket=null;writing=true;
-   try{const r=await save({revision,value});if(closed)return {status:'stale'};if(r?.status===409)return {status:'conflict'};if(r?.status===200&&validRevision(r.body?.revision)&&r.body.revision!==revision)return {status:'saved'};return {status:[400,401,403,404,405].includes(r?.status)?'unavailable':'unconfirmed'};}catch{return {status:closed?'stale':'unconfirmed'};}finally{writing=false;}
+   try{const r=await save({revision,value});if(closed||generation!==epoch)return {status:'stale'};if(r?.status===409)return {status:'conflict'};if(r?.status===200&&validRevision(r.body?.revision)&&r.body.revision!==revision)return {status:'saved'};return {status:[400,401,403,404,405].includes(r?.status)?'unavailable':'unconfirmed'};}catch{return {status:closed||generation!==epoch?'stale':'unconfirmed'};}finally{writing=false;}
   },
   cancel(){++epoch;ticket=null;},dispose(){closed=true;++epoch;ticket=null;}
  };
