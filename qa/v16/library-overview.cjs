@@ -1,8 +1,13 @@
 'use strict';
 const A=require('node:assert/strict'),path=require('node:path');
-(async()=>{const dir=path.resolve(process.argv[2]),ctx=await require('playwright').chromium.launchPersistentContext('',{channel:'chromium',offline:true,args:[`--disable-extensions-except=${dir}`,`--load-extension=${dir}`]});try{
- const w=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker'),p=await ctx.newPage(),url=new URL('library.html',w.url()).href;
- await p.goto(url);await p.locator('#summaryHint').filter({hasText:'还没有本机记录'}).waitFor();A.ok(await p.locator('#summaryCounts').isHidden());
+(async()=>{const dir=require('node:fs').realpathSync(path.resolve(process.argv[2])),ctx=await require('playwright').chromium.launchPersistentContext('',{channel:'chromium',offline:true,args:[`--disable-extensions-except=${dir}`,`--load-extension=${dir}`]});try{
+ // Keyless unpacked Chromium on Linux: open the library before probing its own worker.
+ const manifest=JSON.parse(require('node:fs').readFileSync(path.join(dir,'manifest.json'),'utf8'));A.ok(!manifest.key);
+ const id=require('node:crypto').createHash('sha256').update(dir).digest('hex').slice(0,32).replace(/[0-9a-f]/g,c=>String.fromCharCode(97+parseInt(c,16)));
+ const root='chrome-extension://'+id+'/',url=root+'library.html',p=await ctx.newPage();await p.goto(url);A.equal(await p.evaluate(()=>chrome.runtime.id),id);
+ const ready=await p.evaluate(()=>Promise.race([chrome.runtime.sendMessage({type:'replymate-library',op:'view'}),new Promise((_,reject)=>setTimeout(()=>reject(Error('library readiness timed out')),10000))]));A.deepEqual(ready,{enabled:false,rows:[]},'library readiness response');
+ const workerUrl=root+manifest.background.service_worker;let w;const deadline=Date.now()+10000;do{w=ctx.serviceWorkers().find(worker=>worker.url()===workerUrl);if(w)break;await new Promise(r=>setTimeout(r,50));}while(Date.now()<deadline);A.ok(w,'expected library worker');
+ await p.locator('#summaryHint').filter({hasText:'还没有本机记录'}).waitFor();A.ok(await p.locator('#summaryCounts').isHidden());
  const rows=['Alpha','Beta','Gamma'].map((en,i)=>({id:String(i),source:'x:1',en,zh:'例',star:i<2}));
  await w.evaluate(async rows=>{const d=await db();await new Promise((ok,no)=>{const tx=d.transaction('library','readwrite');tx.objectStore('library').put({enabled:true,rows},1);tx.oncomplete=ok;tx.onabort=tx.onerror=no;});},rows);
  await p.locator('#reload').click();await p.locator('#status').filter({hasText:'收藏 · 2 条'}).waitFor();const counts=p.locator('#summaryCounts dd');A.deepEqual(await counts.allTextContents(),['3','2','1']);
