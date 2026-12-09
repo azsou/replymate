@@ -317,7 +317,10 @@ overlay('workspace.js',"for(const [k] of rmNotes())if((id==='*'||k===id)","const
 overlay('workspace.js',"JSON.stringify(s));msg.textContent=value==='read'?","JSON.stringify(s));if(!bulk&&value==='removed')undo={id,before,after:JSON.stringify(s)};msg.textContent=value==='read'?")
 overlay('workspace.js',"const all=rmSortedNotes(s);btn('notice-all-read'","const all=rmSortedNotes(s);if(undo)btn('notice-undo-one','撤销上次单条移除',undoOne,tools);btn('notice-all-read'")
 overlay('workspace.js',"host.addEventListener('rm-notes-refresh',()=>{const target=","host.addEventListener('rm-notes-refresh',()=>{undo=null;const target=")
+overlay('workspace.js','undo={id,before,after:JSON.stringify(s)}','undo={id,before,title:rmNotes().find(([k])=>k===id)[1],after:JSON.stringify(s)}')
+overlay('workspace.js',"'撤销上次单条移除',undoOne","'撤销移除：'+undo.title,undoOne")
+overlay('workspace.js',"msg.textContent='已恢复这条本机通知。'","msg.textContent='已恢复本机通知：'+u.title+'。'")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='1912a3c8d3ab7ff738496025387437f6c496e148e9b637381328cbf943b1dd66'
+assert h=='c138ed1748e3f5ad0330a175cdfaa17da9c48b93a4a14256f519596f825bcc83'
