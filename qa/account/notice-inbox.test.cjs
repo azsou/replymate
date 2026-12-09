@@ -87,3 +87,10 @@ test('view status: no notices is distinct from signed out, waiting, and unavaila
 const unreadView=require('../../server/account/notice-unread-view.cjs');
 test('unread filter: read first page is not an empty inbox; explicit more reveals an older unread row',async t=>{const {c,calls}=await failedOlderPage(t);for(let i=2;i<=21;i++)a.equal(await c.markVisible(i),'confirmed');const n=calls.length;const x=unreadView(c.snapshot());a.equal(x.action,'retry_more');a.equal(x.rows.length,0);a.match(x.message,/已加载的通知中没有未读项/);a.match(x.message,/暂时无法读取/);a.equal(calls.length,n);const y=unreadView(await c.more());a.deepEqual(y.rows.map(r=>r.id),[1]);a.equal(y.action,null);y.rows[0].read=true;a.equal(c.snapshot().rows.at(-1).read,false);});
 test('unread filter: partial page and signed-out states keep distinct actions and no hidden rows',()=>{const r={id:2,read:true};const first=unreadView({state:'ready',rows:[r],next:2});a.equal(first.action,'more');a.match(first.message,/未加载/);a.deepEqual(unreadView({state:'sign_in',rows:[r],next:null}),{rows:[],action:null,message:'请先登录'});});
+for(const committed of [false,true])test('unread reconciliation: explicit refresh after '+(committed?'lost acknowledgement':'undelivered mark'),async t=>{
+ const f=await readState(t),h=noticeService(f.db,{now:()=>10}),requests=[];
+ for(const account of ['A','B'])f.put.run(account,1,'account_updated',1);
+ const c=noticeClient(req=>{requests.push(req.method);if(req.method==='POST'){if(committed)a.equal(h(req).status,200);throw Error('synthetic transport failure');}return h(req);});
+ c.connect(f.ta);a.equal(unreadView(await c.refresh()).rows.length,1);a.equal(await c.markVisible(1),'unconfirmed');a.equal(unreadView(c.snapshot()).rows.length,1);a.deepEqual(requests,['GET','POST']);
+ const actual=committed?0:1;a.equal(unreadView(await c.refresh()).rows.length,actual);a.deepEqual(await c.unreadCount(),{state:'ready',unread:actual});c.connect(f.tb);a.equal(unreadView(await c.refresh()).rows.length,1);a.deepEqual(requests,['GET','POST','GET','GET','GET']);
+});
