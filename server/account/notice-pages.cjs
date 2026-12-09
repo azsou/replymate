@@ -18,7 +18,7 @@ module.exports=function pages(read,mark){
   return snapshot();
  }
  async function markVisible(id){
-  if(closed||busy||marking||typeof mark!=='function'||view.state!=='ready'||!view.rows.some(r=>r.id===id&&!r.read))return 'not_sent';
+  if(closed||busy||marking||typeof mark!=='function'||!['ready','more_unavailable'].includes(view.state)||!view.rows.some(r=>r.id===id&&!r.read))return 'not_sent';
   marking=true;const key=generation;let response;try{response=await mark(id);}catch{}finally{if(key===generation)marking=false;}
   if(closed||key!==generation)return 'discarded';
   if(response?.status===401){view={state:'sign_in',rows:[],next:null};return 'sign_in';}
