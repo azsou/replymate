@@ -320,7 +320,9 @@ overlay('workspace.js',"host.addEventListener('rm-notes-refresh',()=>{const targ
 overlay('workspace.js','undo={id,before,after:JSON.stringify(s)}','undo={id,before,title:rmNotes().find(([k])=>k===id)[1],after:JSON.stringify(s)}')
 overlay('workspace.js',"'撤销上次单条移除',undoOne","'撤销移除：'+undo.title,undoOne")
 overlay('workspace.js',"msg.textContent='已恢复这条本机通知。'","msg.textContent='已恢复本机通知：'+u.title+'。'")
+overlay('workspace.js',"msg.textContent='状态已变化，未撤销。';return;}s[u.id]=u.before;try{","msg.textContent='状态已变化，未撤销。';sel.focus();return;}s[u.id]=u.before;let restored=false;try{")
+overlay('workspace.js',"msg.textContent='已恢复本机通知：'+u.title+'。';}catch{msg.textContent='保存失败，未确认变更。';}draw();sel.focus();}function set(","restored=true;msg.textContent='已恢复本机通知：'+u.title+'。';}catch{msg.textContent='保存失败，未确认变更。';}draw();const heading=restored&&document.getElementById('notice-heading-'+u.id);if(heading){heading.tabIndex=-1;heading.focus();}else sel.focus();}function set(")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='c138ed1748e3f5ad0330a175cdfaa17da9c48b93a4a14256f519596f825bcc83'
+assert h=='61100e52e967144c71aeca8398d26f1b9653bc8afbd026b34c4430192730ec52'
