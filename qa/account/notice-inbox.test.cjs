@@ -62,3 +62,17 @@ test('client count: invalid is not zero; current 401 signs out and clears existi
 test('shared session: list rejection discards pending count and no further requests use that session',async()=>{let finish,calls=0;const c=noticeClient(req=>{calls++;return req.url.endsWith('unread-count')?new Promise(r=>finish=r):{status:401};});c.connect('rm1_'+'a'.repeat(64));const count=c.unreadCount();a.equal((await c.refresh()).state,'sign_in');finish({status:200,body:{version:1,unread:9}});a.equal((await count).state,'discarded');a.equal((await c.unreadCount()).state,'sign_in');a.equal(calls,2);});
 test('shared session: mark rejection clears list and count until reconnect',async()=>{let calls=0;const c=noticeClient(req=>{calls++;return req.method==='POST'?{status:401}:onePage();});c.connect('rm1_'+'a'.repeat(64));await c.refresh();a.equal(await c.markVisible(2),'sign_in');a.equal((await c.unreadCount()).state,'sign_in');a.equal((await c.refresh()).state,'sign_in');a.equal(calls,2);});
 test('shared session: confirmed mark invalidates older in-flight total without launching a recount',async()=>{let finish,calls=0;const c=noticeClient(req=>{calls++;return req.url.endsWith('unread-count')?new Promise(r=>finish=r):req.method==='POST'?{status:200,body:{version:1,id:2,read:true}}:onePage();});c.connect('rm1_'+'a'.repeat(64));await c.refresh();const stale=c.unreadCount();a.equal(await c.markVisible(2),'confirmed');finish({status:200,body:{version:1,unread:1}});a.deepEqual(await stale,{state:'discarded'});a.equal(calls,3);a.equal(c.snapshot().rows[0].read,true);});
+test('quota to client: rollover, duplicate event, read acknowledgement, switch and logout',async t=>{
+ const f=await rollover(t);f.db.exec(require('../../server/account/notice-read-state.cjs').schema);
+ const h=noticeService(f.db,{now:()=>10}),calls=[],client=noticeClient(req=>{calls.push(req.method);return h(req);});
+ client.connect(f.ta);a.equal((await client.refresh()).state,'empty');
+ a.equal(f.advance('A',f.old,f.next,12).status,'advanced');a.equal(f.advance('A',f.old,f.next,12).status,'unchanged');
+ a.deepEqual(await client.unreadCount(),{state:'ready',unread:1});const first=await client.refresh();a.deepEqual(first.rows.map(r=>[r.id,r.title,r.label]),[[12,'额度周期已更新','未读']]);
+ a.equal(await client.markVisible(12),'confirmed');a.equal(await client.markVisible(12),'not_sent');a.deepEqual(await client.unreadCount(),{state:'ready',unread:0});a.equal((await client.refresh()).rows[0].label,'已读');
+ client.connect(f.tb);a.equal((await client.refresh()).state,'empty');a.deepEqual(await client.unreadCount(),{state:'ready',unread:0});
+ client.connect(f.ta);f.m.logout(f.ta);a.equal((await client.refresh()).state,'sign_in');const n=calls.length;a.equal(await client.markVisible(12),'not_sent');a.equal((await client.unreadCount()).state,'sign_in');a.equal(calls.length,n);a.equal(calls.filter(m=>m==='POST').length,1);
+});
+test('quota to client: rejected rollover never changes displayed notice or unread count',async t=>{
+ const f=await rollover(t);f.db.exec(require('../../server/account/notice-read-state.cjs').schema);f.put.run('A',12,'account_updated',4);
+ const c=noticeClient(noticeService(f.db,{now:()=>10}));c.connect(f.ta);const before=await c.refresh();a.throws(()=>f.advance('A',f.old,f.next,12));a.equal(f.row().quota_used,3);a.equal(f.row().quota_reset,f.old);a.deepEqual(await c.refresh(),before);a.deepEqual(await c.unreadCount(),{state:'ready',unread:1});
+});
