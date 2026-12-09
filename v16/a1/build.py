@@ -322,7 +322,8 @@ overlay('workspace.js',"'撤销上次单条移除',undoOne","'撤销移除：'+u
 overlay('workspace.js',"msg.textContent='已恢复这条本机通知。'","msg.textContent='已恢复本机通知：'+u.title+'。'")
 overlay('workspace.js',"msg.textContent='状态已变化，未撤销。';return;}s[u.id]=u.before;try{","msg.textContent='状态已变化，未撤销。';sel.focus();return;}s[u.id]=u.before;let restored=false;try{")
 overlay('workspace.js',"msg.textContent='已恢复本机通知：'+u.title+'。';}catch{msg.textContent='保存失败，未确认变更。';}draw();sel.focus();}function set(","restored=true;msg.textContent='已恢复本机通知：'+u.title+'。';}catch{msg.textContent='保存失败，未确认变更。';}draw();const heading=restored&&document.getElementById('notice-heading-'+u.id);if(heading){heading.tabIndex=-1;heading.focus();}else sel.focus();}function set(")
+overlay('workspace.js',"heading.id='notice-heading-'+id;card.setAttribute","heading.id='notice-heading-'+id;heading.tabIndex=-1;card.setAttribute")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='61100e52e967144c71aeca8398d26f1b9653bc8afbd026b34c4430192730ec52'
+assert h=='b9129d29c5047f5cbe08f69e15bae5e417cfe86c07326c4d358abde64ae2cc83'
