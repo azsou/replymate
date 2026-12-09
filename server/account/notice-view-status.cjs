@@ -1,0 +1,15 @@
+'use strict';
+// Local labels only; this projection does not fetch or mark anything.
+module.exports=function describe(snapshot){
+ const out=(message,action=null)=>({message,action});
+ switch(snapshot?.state){
+  case 'sign_in':return out('请先登录');
+  case 'closed':return out('收件箱已关闭');
+  case 'idle':return out('尚未读取通知','refresh');
+  case 'loading':return out('正在读取通知');
+  case 'empty':return out('暂无账号通知','refresh');
+  case 'ready':return out('已加载 '+snapshot.rows.length+' 条通知',snapshot.next===null?null:'more');
+  case 'more_unavailable':return out('较早的通知暂时无法读取，已保留 '+snapshot.rows.length+' 条','retry_more');
+  default:return out('通知暂时无法读取','refresh');
+ }
+};
