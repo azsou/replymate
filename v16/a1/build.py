@@ -312,7 +312,12 @@ overlay('workspace.js',"function rmNoticeCenter(){el('p','仅显示随扩展附�
 overlay('workspace.js',"title.textContent='通知';title.setAttribute('aria-label',s?(n?`通知，${n} 条未读`:'通知，没有未读通知'):'通知，状态无法读取')","title.textContent='本机通知';title.setAttribute('aria-label',s?(n?`本机通知，${n} 条未读`:'本机通知，没有未读通知'):'本机通知，状态无法读取')")
 overlay('workspace.js',"btn('notice-all-read','全部标为已读'","btn('notice-all-read','本机通知全部标为已读'")
 overlay('workspace.js',"btn('notice-clear','清空通知'","btn('notice-clear','清空本机通知'")
+overlay('workspace.js','function set(id,value){const s=rmNoteState();',"let undo=null;function undoOne(){const u=undo;undo=null;const s=rmNoteState();if(!u||!s||u.after!==JSON.stringify(s)){draw();msg.textContent='状态已变化，未撤销。';return;}s[u.id]=u.before;try{localStorage.setItem('replymate.dev.notes.v2',JSON.stringify(s));msg.textContent='已恢复这条本机通知。';}catch{msg.textContent='保存失败，未确认变更。';}draw();sel.focus();}function set(id,value){const s=rmNoteState();")
+overlay('workspace.js',"for(const [k] of rmNotes())if((id==='*'||k===id)","const before=s[id];undo=null;for(const [k] of rmNotes())if((id==='*'||k===id)")
+overlay('workspace.js',"JSON.stringify(s));msg.textContent=value==='read'?","JSON.stringify(s));if(!bulk&&value==='removed')undo={id,before,after:JSON.stringify(s)};msg.textContent=value==='read'?")
+overlay('workspace.js',"const all=rmSortedNotes(s);btn('notice-all-read'","const all=rmSortedNotes(s);if(undo)btn('notice-undo-one','撤销上次单条移除',undoOne,tools);btn('notice-all-read'")
+overlay('workspace.js',"host.addEventListener('rm-notes-refresh',()=>{const target=","host.addEventListener('rm-notes-refresh',()=>{undo=null;const target=")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='f78a68235908ad6f3db85677bc37b6bfb86251fcbc68d23a33e8218ed427159f'
+assert h=='1912a3c8d3ab7ff738496025387437f6c496e148e9b637381328cbf943b1dd66'
