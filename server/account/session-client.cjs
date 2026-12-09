@@ -1,16 +1,20 @@
 'use strict';
+const makeReview=require('./sync-appearance-review.cjs');
 const makeLogout=require('./logout-client.cjs');
 const makeNotices=require('./notice-client.cjs');
 // One owner of connection changes. Expose reads and explicit actions, not the child connect methods.
 module.exports=function sessionClient(send){
  if(typeof send!=='function')throw TypeError('transport required');
- const logout=makeLogout(send);let epoch=0, read=null, sequence=0, consentRequest=null, consentBusy=false;
+ const logout=makeLogout(send);let review=null, epoch=0, read=null, sequence=0, consentRequest=null, consentBusy=false;
  const notices=makeNotices(async req=>{const id=epoch;const result=await send(req);if(id===epoch&&result?.status===401)disconnect();return result;});
- function disconnect(){epoch++;read=null;consentRequest=null;consentBusy=false;notices.disconnect();logout.disconnect();}
+ function disconnect(){epoch++;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();logout.disconnect();}
  function connect(token){disconnect();if(!logout.connect(token))return false;if(!notices.connect(token)){disconnect();return false;}
+  const id=epoch;
+  const appearance=async(method,body)=>{const reply=await send({method,url:'/v1/account/sync-appearance',headers:{authorization:'Bearer '+token},...(body===undefined?{}:{body})});if(id===epoch&&reply?.status===401)disconnect();return reply;};
+  review=makeReview({read:()=>appearance('GET'),save:body=>appearance('PUT',body)});
   consentRequest=method=>send({method,url:'/v1/account/sync-consent',headers:{authorization:'Bearer '+token}});
   read=()=>send({method:'GET',url:'/v1/account/state',headers:{authorization:'Bearer '+token}});return true;}
- function signOut(){epoch++;read=null;consentRequest=null;consentBusy=false;notices.disconnect();return logout.logout();}
+ function signOut(){epoch++;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();return logout.logout();}
  async function accountState(){
   if(!read)return {status:'sign_in'};
   const id=epoch, serial=++sequence;let response;
@@ -33,6 +37,7 @@ module.exports=function sessionClient(send){
  async function consent(method){
   if(!consentRequest)return {status:'sign_in'};
   if(consentBusy)return {status:'busy'};
+  if(method!=='GET')review?.cancel();
   consentBusy=true;const id=epoch;let res;
   try{res=await consentRequest(method);}catch{}finally{if(id===epoch)consentBusy=false;}
   if(id!==epoch)return {status:'discarded'};
@@ -42,5 +47,12 @@ module.exports=function sessionClient(send){
   if(res?.status===200&&res.body?.version===1&&typeof enabled==='boolean'&&(method==='GET'||enabled===(method==='PUT')))return {status:'ready',enabled};
   return {status:method==='GET'||[400,403,404,405].includes(res?.status)?'unavailable':'unconfirmed'};
  }
- return {readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
+ // The confirmation belongs to this exact preview and controller, never the next account.
+ async function previewAppearance(value){
+  const owner=review;if(!owner)return {status:'sign_in'};if(consentBusy)return {status:'busy'};
+  const r=await owner.prepare(value);if(owner!==review)return {status:'stale'};
+  if(r.status!=='review')return r;
+  return {status:'review',local:r.local,remote:r.remote,confirm:()=>owner.confirm(r.generation)};
+ }
+ return {previewAppearance,cancelAppearance:()=>review?.cancel(),readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
 };
