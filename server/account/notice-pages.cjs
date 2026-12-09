@@ -1,13 +1,13 @@
 'use strict';
 const present=require('./notice-present.cjs');
 // Bind one reader to one session. The owner must dispose on logout or account change.
-module.exports=function pages(read){
- let generation=0,closed=false,busy=false,view={state:'idle',rows:[],next:null};
+module.exports=function pages(read,mark){
+ let marking=false,generation=0,closed=false,busy=false,view={state:'idle',rows:[],next:null};
  const snapshot=()=>({...view,rows:view.rows.map(r=>({...r}))});
  async function load(append){
-  if(closed||(append&&(busy||view.next===null)))return snapshot();
+  if(closed||(append&&(busy||marking||view.next===null)))return snapshot();
   const key=++generation,anchor=append?view.next:undefined,prior=append?view.rows:[];
-  busy=true;if(!append)view={state:'loading',rows:[],next:null};
+  marking=false;busy=true;if(!append)view={state:'loading',rows:[],next:null};
   let page;try{page=present(await read(anchor));}catch{page={state:'unavailable',rows:[],next:null};}
   if(closed||generation!==key)return snapshot();busy=false;
   if(append&&['ready','empty'].includes(page.state)){
@@ -15,5 +15,13 @@ module.exports=function pages(read){
   }else view=page;
   return snapshot();
  }
- return {snapshot,refresh:()=>load(false),more:()=>load(true),dispose(){closed=true;++generation;busy=false;view={state:'closed',rows:[],next:null};}};
+ async function markVisible(id){
+  if(closed||busy||marking||typeof mark!=='function'||view.state!=='ready'||!view.rows.some(r=>r.id===id&&!r.read))return 'not_sent';
+  marking=true;const key=generation;let response;try{response=await mark(id);}catch{}finally{if(key===generation)marking=false;}
+  if(closed||key!==generation)return 'discarded';
+  if(response?.status===401){view={state:'sign_in',rows:[],next:null};return 'sign_in';}
+  if(response?.status!==200||response.body?.version!==1||response.body?.id!==id||response.body?.read!==true)return 'unconfirmed';
+  view={...view,rows:view.rows.map(r=>r.id===id?{...r,read:true,label:'已读'}:r)};return 'confirmed';
+ }
+ return {snapshot,markVisible,refresh:()=>load(false),more:()=>load(true),dispose(){closed=true;++generation;busy=false;view={state:'closed',rows:[],next:null};}};
 };
