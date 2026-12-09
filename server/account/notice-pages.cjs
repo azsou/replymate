@@ -8,8 +8,10 @@ module.exports=function pages(read,mark){
   if(closed||(append&&(busy||marking||view.next===null)))return snapshot();
   const key=++generation,anchor=append?view.next:undefined,prior=append?view.rows:[];
   marking=false;busy=true;if(!append)view={state:'loading',rows:[],next:null};
-  let page;try{page=present(await read(anchor));}catch{page={state:'unavailable',rows:[],next:null};}
+  let response,temporary=false;try{response=await read(anchor);temporary=response?.status===503;}catch{temporary=true;}
+  const page=present(response);
   if(closed||generation!==key)return snapshot();busy=false;
+  if(append&&temporary){view={state:'more_unavailable',rows:prior,next:anchor};return snapshot();}
   if(append&&['ready','empty'].includes(page.state)){
    const seen=new Set(prior.map(r=>r.id));view=page.rows.some(r=>seen.has(r.id))?{state:'unavailable',rows:[],next:null}:{state:'ready',rows:prior.concat(page.rows),next:page.next};
   }else view=page;
