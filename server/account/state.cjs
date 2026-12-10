@@ -1,4 +1,5 @@
 'use strict';
+const {utcBoundary}=require('./quota.cjs');
 // Transport-neutral, read-only HTTP handler. No listener, credentials or fixture defaults.
 // resolveSession must authenticate a ReplyMate session; readAccount must bind its read to that subject.
 module.exports = function accountState({resolveSession, readAccount, now=Date.now}) {
@@ -16,12 +17,12 @@ module.exports = function accountState({resolveSession, readAccount, now=Date.no
       const a=await readAccount(subject);
       if(!a)return error(401,'AUTH_INVALID');
       if(a.id!==subject||!['active','suspended'].includes(a.status)||!['free','pro'].includes(a.plan)||!['none','active','past_due','canceled'].includes(a.billing)||typeof a.canGenerate!=='boolean'||typeof a.canSync!=='boolean')return error(503,'STATE_UNAVAILABLE');
-      const {used,limit,period,resetAt}=a.quota??{};
-      if(!Number.isSafeInteger(used)||used<0||!Number.isSafeInteger(limit)||limit<0||!['day','month'].includes(period)||typeof resetAt!=='string'||!Number.isFinite(Date.parse(resetAt)))return error(503,'STATE_UNAVAILABLE');
+      const {used,limit,period,resetAt}=a.quota??{};const end=utcBoundary(resetAt);
+      if(!Number.isSafeInteger(used)||used<0||!Number.isSafeInteger(limit)||limit<0||!['day','month'].includes(period)||!Number.isFinite(end))return error(503,'STATE_UNAVAILABLE');
       const ms=now();
       if(!Number.isSafeInteger(ms)||ms<0)return error(503,'STATE_UNAVAILABLE');
       // Keep the stored counters visible; expired allowance is no longer spendable.
-      const remaining=ms<Date.parse(resetAt)?Math.max(0,limit-used):0,active=a.status==='active';
+      const remaining=ms<end?Math.max(0,limit-used):0,active=a.status==='active';
       // Rights are supplied by the account data adapter, never by client claims or provider billing codes.
       return respond(200,{version:1,account:{id:subject,status:a.status},plan:a.plan,billing:a.billing,quota:{used,limit,remaining,period,resetAt},capabilities:{generate:active&&a.canGenerate&&remaining>0,syncEligible:active&&a.canSync}});
     } catch {return error(503,'STATE_UNAVAILABLE');}
