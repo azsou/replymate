@@ -1,6 +1,5 @@
 'use strict';
 const {utcBoundary}=require('./quota.cjs');
-const {reviewSession}=require('./reviewed-generation.cjs');
 const makeRestore=require('./sync-appearance-restore.cjs');
 const snapshot=require('./sync-appearance.cjs');
 const makeReview=require('./sync-appearance-review.cjs');
@@ -14,7 +13,7 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
  if(typeof send!=='function')throw TypeError('transport required');
  if(local!==null&&(typeof local.readLocal!=='function'||typeof local.replaceIfCurrent!=='function'))throw TypeError('local appearance adapter required');
  // In-process only; absent by default. No remote generation route or stored tokens.
- const generation=generationAdapters===null?null:reviewSession(generationAdapters);
+ const generation=generationAdapters===null?null:require('./reviewed-generation.cjs').reviewSession(generationAdapters);
  const logout=makeLogout(send);let restore=null, review=null, epoch=0, read=null, sequence=0, consentRequest=null, consentBusy=false;
  const notices=makeNotices(async req=>{const id=epoch;const result=await send(req);if(id===epoch&&result?.status===401)disconnect();return result;});
  let panel=null;

@@ -1,0 +1,29 @@
+'use strict';
+const a=require('node:assert/strict'),fs=require('node:fs'),{DatabaseSync}=require('node:sqlite'),{chromium}=require('playwright');
+const account=n=>require('../../server/account/'+n+'.cjs');
+(async()=>{
+ const db=new DatabaseSync(':memory:');let browser,clock=10;
+ try{
+  db.exec(`PRAGMA foreign_keys=ON;CREATE TABLE rm_accounts(id TEXT PRIMARY KEY,status TEXT);CREATE TABLE rm_sessions(token_hash TEXT PRIMARY KEY,account_id TEXT,expires_at INTEGER,revoked_at INTEGER);INSERT INTO rm_accounts VALUES('A','active'),('B','active');`+account('notice-inbox').schema+';'+account('notice-read-state').schema);
+  const proofA=Symbol(),proofB=Symbol(),now=()=>clock;
+  const sessions=account('session-lifecycle')(db,{verifyIdentity:p=>p===proofA?'A':p===proofB?'B':null,ttlMs:10,now});
+  const ta=(await sessions.issue(proofA)).token,tb=(await sessions.issue(proofB)).token;
+  const service=account('notice-service')(db,{now}),counts=account('notice-read-state').create(db,{now}),put=db.prepare('INSERT INTO rm_notices VALUES(?,?,?,?)');
+  for(let n=1;n<=21;n++)put.run('A',n,'account_updated',n);put.run('B',1,'quota_period_updated',1);
+  browser=await chromium.launch({channel:'chromium',headless:true});const page=await browser.newPage({offline:true});await page.setContent('<main></main>');
+  const calls=[];await page.exposeFunction('fixtureTransport',req=>{const r=service(req);calls.push([req.method,req.url,r.status]);return r;});
+  // Actual client modules; only the local transport and identity verifier are injected.
+  for(const n of ['quota','sync-appearance','sync-appearance-review','sync-appearance-restore','logout-client','notice-present','notice-pages','notice-session-view','notice-client','notice-view-status','notice-panel','notice-binding','notice-dom','notice-host','session-client']){
+   const src=fs.readFileSync(require.resolve('../../server/account/'+n+'.cjs'),'utf8');await page.addScriptTag({content:`(()=>{const m=window.modules??={};const module={exports:{}};const require=k=>{if(!Object.hasOwn(m,k))throw Error('unavailable module '+k);return m[k];};${src}\nm[${JSON.stringify('./'+n+'.cjs')}]=module.exports;})();`});
+  }
+  await page.evaluate(t=>{window.client=modules['./session-client.cjs'](fixtureTransport);window.show=token=>{if(!client.connect(token))throw Error('fixture session rejected');modules['./notice-host.cjs'](document.querySelector('main'),client);};show(t);},ta);
+  const click=name=>page.getByRole('button',{name,exact:true}).click(),wait=t=>page.getByText(t,{exact:true}).waitFor(),rows=page.locator('li');a.deepEqual(calls,[]);
+  await click('刷新');await wait('已加载 20 条通知');a.equal(await rows.count(),20);await click('加载更早通知');await wait('已加载 21 条通知');
+  await rows.last().getByRole('button',{name:'标为已读'}).click();await wait('已确认标为已读');a.equal(counts.summary(ta).unread,20);a.equal(counts.summary(tb).unread,1);
+  await click('未读');await click('刷新');await wait('已加载 20 条未读通知');a.equal(await rows.count(),20);
+  await page.evaluate(t=>show(t),tb);a.equal(await rows.count(),0);await click('刷新');await wait('额度周期已更新');a.equal(await rows.count(),1);a.equal(await rows.getByRole('button',{name:'标为已读'}).isEnabled(),true);
+  clock=20;await click('刷新');await wait('收件箱已关闭');a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);
+  const base='/v1/account/notices';a.deepEqual(calls,[['GET',base,200],['GET',base+'?after=2',200],['POST',base+'/1/read',200],['GET',base+'?unread=1',200],['GET',base,200],['GET',base,401]]);
+  console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
+ }finally{if(browser)await browser.close();db.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
