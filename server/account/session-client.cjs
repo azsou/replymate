@@ -95,5 +95,18 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   const filtered=tab==='unread',snapshot=filtered?notices.unreadSnapshot():notices.snapshot();
   return {tab,...snapshot,...(filtered?describeUnreadPage:describeNotice)(snapshot)};
  }
- return {noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
+ function noticePageAction(tab){
+  const {action,state,next}=noticeCenter(tab),session=epoch;
+  if(!['refresh','more','retry_more'].includes(action))return null;
+  let used=false;
+  return Object.freeze({tab,action,async run(){
+   if(used||session!==epoch)return {state:'discarded'};used=true;
+   const current=noticeCenter(tab);
+   if(current.action!==action||current.state!==state||current.next!==next)return {state:'discarded'};
+   const op=tab==='all'?(action==='refresh'?notices.refresh:notices.more):(action==='refresh'?notices.refreshUnread:notices.moreUnread);
+   const result=await op();if(result.state==='discarded'||session!==epoch)return {state:'discarded'};
+   return noticeCenter(tab);
+  }});
+ }
+ return {noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
 };
