@@ -329,7 +329,8 @@ overlay('workspace.js',"!all.length?'没有本机功能通知。':'没有未读�
 overlay('workspace.js',"'查看全部通知（'+all.length+'）'","'查看全部本机通知（'+all.length+'）'")
 overlay('workspace.js',"if(!s){el('p','无法读取通知状态；未覆盖原数据。',host);return;}","if(!s){undo=null;el('p','无法读取通知状态；未覆盖原数据。',host);btn('notice-retry-local','重新读取本机通知',()=>{msg.textContent='';draw();(document.getElementById('notice-retry-local')||sel).focus();},host);return;}")
 overlay('workspace.js','function refreshHome(){const s=rmNoteState();preview.replaceChildren();',"const retry=btn('notice-home-retry','重新读取本机通知',()=>refreshHome(),box);function refreshHome(){const s=rmNoteState();const returnFocus=!!s&&document.activeElement===retry;retry.hidden=!!s;if(returnFocus)title.focus();preview.replaceChildren();")
+overlay('reply-core.js','let v=c.message?.content;',"const msg=c.message;if(!msg||(Object.hasOwn(msg,'role')&&msg.role!=='assistant')||(msg.refusal!=null&&msg.refusal!=='')||msg.function_call!=null||(msg.tool_calls!=null&&(!Array.isArray(msg.tool_calls)||msg.tool_calls.length)))err('NO_COMPLETE_ANSWER');let v=msg.content;")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='baa323f6bc688127685c8070f07983a863a73aa96b6ff65e9c559c555a3fcef8'
+assert h=='732cd97638ba02be4dcc967d7ded9e26c7aef9cdbcd7a20e407ce2d85d4550f6'
