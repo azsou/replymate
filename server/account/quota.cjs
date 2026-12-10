@@ -41,4 +41,18 @@ function makeAdvance(db,{now=Date.now}={},withNotice){
    }catch(e){db.exec('ROLLBACK');throw e;}
  };
 }
-module.exports={schema,create,forSession,periodAdvance,periodAdvanceWithNotice};
+// Read-only reconciliation of an accounting event; not evidence of provider delivery.
+function inspectForSession(db,{now=Date.now}={}){
+ const lookup=db.prepare(`SELECT e.request_sha FROM rm_sessions s JOIN rm_accounts a ON a.id=s.account_id
+  LEFT JOIN rm_quota_events e ON e.account_id=s.account_id AND e.generation_id=?
+  WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND a.status='active'`);
+ return (token,id,digest)=>{
+  if(typeof token!=='string'||token.length!==68||!/^rm1_[a-f0-9]{64}$/.test(token))return {status:'denied'};
+  if(typeof id!=='string'||!id.length||id.length>96||/[^A-Za-z0-9_-]/.test(id)||typeof digest!=='string'||digest.length!==64||/[^0-9a-f]/.test(digest))return {status:'invalid'};
+  try{const ms=now();if(!Number.isSafeInteger(ms)||ms<0)return {status:'unavailable'};
+   const row=lookup.get(id,require('node:crypto').createHash('sha256').update(token).digest('hex'),ms);
+   return {status:!row?'denied':row.request_sha===null?'not_recorded':row.request_sha===digest?'accounted':'conflict'};
+  }catch{return {status:'unavailable'};}
+ };
+}
+module.exports={schema,create,forSession,inspectForSession,periodAdvance,periodAdvanceWithNotice};
