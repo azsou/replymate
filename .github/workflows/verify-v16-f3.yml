@@ -57,7 +57,7 @@ jobs:
           node qa/v16/privacy-summary.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/summary.log" 2>&1 & summary=$!
           node qa/v16/candidate-peek.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/peek.log" 2>&1 & peek=$!
           node qa/v16/advanced.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/advanced.log" 2>&1 & advanced=$!
-          (node qa/confirmation/x-selected-draft.cjs "$RUNNER_TEMP/dev" && node qa/v16/return-post.cjs "$RUNNER_TEMP/dev" && node qa/v16/sidebar-review.cjs "$RUNNER_TEMP/dev" && node qa/v16/side-results.cjs "$RUNNER_TEMP/dev" && node qa/confirmation/response-contract.cjs "$RUNNER_TEMP/dev" x && node qa/account/notice-dom.cjs) > "$RUNNER_TEMP/xflow.log" 2>&1 & xflow=$!
+          (node qa/confirmation/x-selected-draft.cjs "$RUNNER_TEMP/dev" && node qa/v16/return-post.cjs "$RUNNER_TEMP/dev" && node qa/v16/sidebar-review.cjs "$RUNNER_TEMP/dev" && node qa/v16/side-results.cjs "$RUNNER_TEMP/dev" && node qa/confirmation/response-contract.cjs "$RUNNER_TEMP/dev" x && node qa/account/notice-dom.cjs && node qa/account/notice-host.cjs) > "$RUNNER_TEMP/xflow.log" 2>&1 & xflow=$!
           for provider in atria agnes; do (node qa/v16/request-failure.cjs "$RUNNER_TEMP/dev" "$provider" && node qa/v16/stop-wait.cjs "$RUNNER_TEMP/dev" "$provider" && node qa/v16/provider-access.cjs "$RUNNER_TEMP/dev" "$provider") > "$RUNNER_TEMP/$provider.log" 2>&1 & echo "$!" > "$RUNNER_TEMP/$provider.pid"; done
           (node qa/v16/bulk-favorites.cjs "$RUNNER_TEMP/dev" && node qa/v16/groups.cjs "$RUNNER_TEMP/dev" && node qa/v16/group-manage.cjs "$RUNNER_TEMP/dev" && node qa/v16/group-export.cjs "$RUNNER_TEMP/dev") > "$RUNNER_TEMP/bulk.log" 2>&1 & bulk=$!
           xvfb-run -a node qa/v16/surfaces.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/ui.log" 2>&1 & ui=$!
@@ -106,6 +106,7 @@ jobs:
           grep -Fxq "PASS eight browser and account checks for single-choice text-only segmented completions" "$RUNNER_TEMP/xflow.log" || rc=1
           grep -Fxq "PASS four visually duplicate X candidates rejected by browser and account" "$RUNNER_TEMP/xflow.log" || rc=1
           grep -Fxq "PASS notice DOM refresh, literal title, confirmed mark, tab switch and close" "$RUNNER_TEMP/xflow.log" || rc=1
+          grep -Fxq "PASS notice host replacement, late receipt, stale controls and disconnected cleanup" "$RUNNER_TEMP/xflow.log" || rc=1
           grep -Fxq "PASS B12 exact English clipboard, warning, denial and stale selection" "$RUNNER_TEMP/xflow.log" || rc=1
           wait "$advanced" || rc=1; cat "$RUNNER_TEMP/advanced.log"; grep -Fxq "PASS C1 advanced accordion, jump chips, keyboard, dark, narrow and isolation" "$RUNNER_TEMP/advanced.log" || rc=1
           wait "$ui" || rc=1; cat "$RUNNER_TEMP/ui.log"; for page in popup current library; do grep -Fxq "PASS UI1 $page" "$RUNNER_TEMP/ui.log" || rc=1; done
