@@ -25,6 +25,7 @@ module.exports=function pages(read,mark){
   marking=true;const key=generation;let response;try{response=await mark(id);}catch{}finally{if(key===generation)marking=false;}
   if(closed||key!==generation)return 'discarded';
   if(response?.status===401){view={state:'sign_in',rows:[],next:null};return 'sign_in';}
+  if(response?.status===404&&response.body?.error==='NOT_FOUND'){view={state:'notice_missing',rows:view.rows,next:null};return 'unconfirmed';}
   if(response?.status!==200||response.body?.version!==1||response.body?.id!==id||response.body?.read!==true)return 'unconfirmed';
   view={...view,rows:view.rows.map(r=>r.id===id?{...r,read:true,label:'已读'}:r)};return 'confirmed';
  }
