@@ -11,7 +11,7 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   const service=account('notice-service')(db,{now}),counts=account('notice-read-state').create(db,{now}),put=db.prepare('INSERT INTO rm_notices VALUES(?,?,?,?)');
   for(let n=1;n<=21;n++)put.run('A',n,'account_updated',n);put.run('B',1,'quota_period_updated',1);
   browser=await chromium.launch({channel:'chromium',headless:true});const page=await browser.newPage({offline:true});await page.setContent('<main></main>');
-  let loseNextMark=false;const calls=[];await page.exposeFunction('fixtureTransport',req=>{const r=service(req);calls.push([req.method,req.url,r.status]);if(loseNextMark&&req.method==='POST'){loseNextMark=false;throw Error('fixture lost receipt');}return r;});
+  let loseNextMark=false,refuseNext=null;const calls=[];await page.exposeFunction('fixtureTransport',req=>{const refused=refuseNext===req.method;if(refused)refuseNext=null;const r=refused?{status:503}:service(req);calls.push([req.method,req.url,r.status]);if(loseNextMark&&req.method==='POST'){loseNextMark=false;throw Error('fixture lost receipt');}return r;});
   // Actual client modules; only the local transport and identity verifier are injected.
   for(const n of ['quota','sync-appearance','sync-appearance-review','sync-appearance-restore','logout-client','notice-present','notice-pages','notice-session-view','notice-client','notice-view-status','notice-panel','notice-binding','notice-dom','notice-host','session-client']){
    const src=fs.readFileSync(require.resolve('../../server/account/'+n+'.cjs'),'utf8');await page.addScriptTag({content:`(()=>{const m=window.modules??={};const module={exports:{}};const require=k=>{if(!Object.hasOwn(m,k))throw Error('unavailable module '+k);return m[k];};${src}\nm[${JSON.stringify('./'+n+'.cjs')}]=module.exports;})();`});
@@ -35,8 +35,19 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await click('刷新核对');await rows.first().getByText('已读',{exact:true}).waitFor();a.equal(await rows.first().getByRole('button').count(),0);
   a.deepEqual(calls.slice(7),[['POST',base+'/21/read',200],['GET',base,200]]);a.equal(counts.summary(fresh).unread,19);
   console.log('PASS lost committed mark reconciled by one explicit browser read and no repeated write');
+  // This write never reaches the database. A failed readback must not silently clear its warning.
+  const row=rows.nth(1),mark=row.getByRole('button',{name:'标为已读'});
+  refuseNext='POST';await mark.click();await wait('未确认标记结果，请刷新核对');a.equal(counts.summary(fresh).unread,19);
+  refuseNext='GET';await click('刷新核对');await wait('刷新失败，暂时显示上次读取的通知');
+  a.equal(await page.getByText('未确认标记结果，请刷新核对',{exact:true}).count(),1);a.equal(await mark.isDisabled(),true);
+  a.equal(await page.getByRole('button',{name:'刷新核对',exact:true}).isEnabled(),true);
+  await click('刷新核对');await wait('已加载 20 条通知');a.equal(await page.getByText('未确认标记结果，请刷新核对',{exact:true}).count(),0);
+  a.equal(await row.getByText('未读',{exact:true}).count(),1);a.equal(await mark.isEnabled(),true);a.equal(counts.summary(fresh).unread,19);
+  a.deepEqual(calls.slice(9),[['POST',base+'/20/read',503],['GET',base,503],['GET',base,200]]);
+  await mark.click();await wait('已确认标为已读');a.equal(counts.summary(fresh).unread,18);a.deepEqual(calls.slice(12),[['POST',base+'/20/read',200]]);
+  console.log('PASS unsuccessful mark and failed readback keep warning until explicit successful recheck');
   await page.evaluate(()=>client.openNoticePanel().dispose());await wait('收件箱已关闭');
-  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,9);
+  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,13);
   console.log('PASS explicit reauthentication restores only on refresh; manual close is not expiry');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}

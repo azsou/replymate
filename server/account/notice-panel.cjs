@@ -18,8 +18,11 @@ module.exports=function noticePanel(client){
   return Object.freeze({...op,async run(){
    if(revision!==captured)return discarded();
    if(pending)return row?'not_sent':discarded();
-   const ticket=row?{tab,id:op.id}:null;if(row){pending=ticket;feedback=null;}else{feedback=null;}
+   const ticket=row?{tab,id:op.id}:null;
+   const checking=!row&&op.action==='refresh'&&feedback?.status==='unconfirmed'?feedback:null;
+   if(ticket)pending=ticket;if(!checking)feedback=null;
    try{const work=op.run();publish();const result=await work;if(revision!==captured)return discarded();
+    if(checking&&feedback===checking&&['ready','empty'].includes(result?.state))feedback=null;
     if(row&&(result==='confirmed'||result==='unconfirmed'))feedback={...ticket,status:result,message:result==='confirmed'?'已确认标为已读':'未确认标记结果，请刷新核对'};
     return result;}
    finally{if(ticket&&pending===ticket)pending=null;if(!closed&&(ticket||revision===captured))publish();}
