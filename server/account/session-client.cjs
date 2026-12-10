@@ -103,8 +103,9 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   const filtered=tab==='unread',snapshot=filtered?notices.unreadSnapshot():notices.snapshot();
   return {tab,...snapshot,...(filtered?describeUnreadPage:describeNotice)(snapshot)};
  }
+ const pageOfferRevision={all:0,unread:0};
  function noticePageAction(tab,forceRefresh=false){
-  const {action:offered,state,next}=noticeCenter(tab),session=epoch;
+  const {action:offered,state,next}=noticeCenter(tab),session=epoch,offer=pageOfferRevision[tab];
   if(forceRefresh&&['loading','loading_more','refreshing','sign_in','closed'].includes(state))return null;
   const action=forceRefresh?'refresh':offered;
   if(!['refresh','more','retry_more'].includes(action))return null;
@@ -112,7 +113,8 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   return Object.freeze({tab,action,async run(){
    if(used||session!==epoch)return {state:'discarded'};used=true;
    const current=noticeCenter(tab);
-   if(current.action!==offered||current.state!==state||current.next!==next)return {state:'discarded'};
+   if(offer!==pageOfferRevision[tab]||current.action!==offered||current.state!==state||current.next!==next)return {state:'discarded'};
+   ++pageOfferRevision[tab];
    const op=tab==='all'?(action==='refresh'?notices.refresh:notices.more):(action==='refresh'?notices.refreshUnread:notices.moreUnread);
    const result=await op();if(result.state==='discarded'||session!==epoch)return {state:'discarded'};
    return noticeCenter(tab);
