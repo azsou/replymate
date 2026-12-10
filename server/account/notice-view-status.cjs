@@ -7,6 +7,8 @@ module.exports=function describe(snapshot){
   case 'closed':return out('收件箱已关闭');
   case 'idle':return out('尚未读取通知','refresh');
   case 'loading_more':return out('正在读取较早的通知，已保留 '+snapshot.rows.length+' 条');
+  case 'refreshing':return out('正在刷新，暂时显示上次读取的通知');
+  case 'refresh_unavailable':return out('刷新失败，暂时显示上次读取的通知','refresh');
   case 'loading':return out('正在读取通知');
   case 'empty':return out('暂无账号通知','refresh');
   case 'ready':return out('已加载 '+snapshot.rows.length+' 条通知',snapshot.next===null?null:'more');

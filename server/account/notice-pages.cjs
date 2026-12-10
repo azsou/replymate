@@ -7,11 +7,12 @@ module.exports=function pages(read,mark){
  async function load(append){
   // Keep the pending write and its receipt bound to the current list generation.
   if(closed||marking||(append&&(busy||view.next===null)))return snapshot();
-  const key=++generation,anchor=append?view.next:undefined,prior=append?view.rows:[];
-  marking=false;busy=true;view=append?{state:'loading_more',rows:prior,next:anchor}:{state:'loading',rows:[],next:null};
+  const key=++generation,anchor=append?view.next:undefined,prior=view.rows;
+  marking=false;busy=true;view=append?{state:'loading_more',rows:prior,next:anchor}:prior.length?{state:'refreshing',rows:prior,next:null}:{state:'loading',rows:[],next:null};
   let response,temporary=false;try{response=await read(anchor);temporary=response?.status===503;}catch{temporary=true;}
   const page=present(response);
   if(closed||generation!==key)return snapshot();busy=false;
+  if(!append&&temporary&&prior.length){view={state:'refresh_unavailable',rows:prior,next:null};return snapshot();}
   if(append&&temporary){view={state:'more_unavailable',rows:prior,next:anchor};return snapshot();}
   if(append&&['ready','empty'].includes(page.state)){
    const seen=new Set(prior.map(r=>r.id));view=(page.rows.some(r=>seen.has(r.id))||(page.rows.length&&!present.older(page.rows[0],prior.at(-1))))?{state:'unavailable',rows:[],next:null}:{state:'ready',rows:prior.concat(page.rows),next:page.next};
