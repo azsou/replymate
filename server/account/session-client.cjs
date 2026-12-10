@@ -1,24 +1,28 @@
 'use strict';
+const {reviewSession}=require('./reviewed-generation.cjs');
 const makeRestore=require('./sync-appearance-restore.cjs');
 const snapshot=require('./sync-appearance.cjs');
 const makeReview=require('./sync-appearance-review.cjs');
 const makeLogout=require('./logout-client.cjs');
 const makeNotices=require('./notice-client.cjs');
 // One owner of connection changes. Expose reads and explicit actions, not the child connect methods.
-module.exports=function sessionClient(send,local=null){
+module.exports=function sessionClient(send,local=null,generationAdapters=null){
  if(typeof send!=='function')throw TypeError('transport required');
  if(local!==null&&(typeof local.readLocal!=='function'||typeof local.replaceIfCurrent!=='function'))throw TypeError('local appearance adapter required');
+ // In-process only; absent by default. No remote generation route or stored tokens.
+ const generation=generationAdapters===null?null:reviewSession(generationAdapters);
  const logout=makeLogout(send);let restore=null, review=null, epoch=0, read=null, sequence=0, consentRequest=null, consentBusy=false;
  const notices=makeNotices(async req=>{const id=epoch;const result=await send(req);if(id===epoch&&result?.status===401)disconnect();return result;});
- function disconnect(){epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();logout.disconnect();}
+ function disconnect(){generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();logout.disconnect();}
  function connect(token){disconnect();if(!logout.connect(token))return false;if(!notices.connect(token)){disconnect();return false;}
+  generation?.connect(token);
   const id=epoch;
   const appearance=async(method,body)=>{const reply=await send({method,url:'/v1/account/sync-appearance',headers:{authorization:'Bearer '+token},...(body===undefined?{}:{body})});if(id===epoch&&reply?.status===401)disconnect();return reply;};
   if(local)restore=makeRestore({readRemote:()=>appearance('GET'),readLocal:()=>local.readLocal(),replaceIfCurrent:(old,next)=>local.replaceIfCurrent(old,next)});
   review=makeReview({read:()=>appearance('GET'),save:body=>appearance('PUT',body)});
   consentRequest=method=>send({method,url:'/v1/account/sync-consent',headers:{authorization:'Bearer '+token}});
   read=()=>send({method:'GET',url:'/v1/account/state',headers:{authorization:'Bearer '+token}});return true;}
- function signOut(){epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();return logout.logout();}
+ function signOut(){generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();return logout.logout();}
  async function accountState(){
   if(!read)return {status:'sign_in'};
   const id=epoch, serial=++sequence;let response;
@@ -79,5 +83,9 @@ module.exports=function sessionClient(send,local=null){
    return owner.confirm(r.generation);
   }};
  }
- return {previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
+ function previewGeneration(id,input){
+  if(!logout.connected())return {status:'sign_in'};
+  return generation?generation.preview(id,input):{status:'unavailable'};
+ }
+ return {previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
 };
