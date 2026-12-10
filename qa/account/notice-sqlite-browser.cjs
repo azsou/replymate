@@ -110,6 +110,15 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   a.equal(await page.evaluate(()=>document.activeElement.dataset.control),'more');await page.keyboard.press('Enter');await wait('已加载 1 条未读通知');
   a.equal(await page.evaluate(()=>document.activeElement.dataset.control),'row:5');a.deepEqual(calls.slice(startDrain+20),[['GET',base+'?unread=1&after=6',200]]);a.equal(counts.summary(tokenB).unread,1);
   console.log('PASS draining visible unread notices focuses pagination without fetching until Enter');
+  for(let id=26;id<=46;id++)put.run('B',id,'account_updated',id);
+  await click('刷新');await wait('已加载 20 条未读通知，还有更早的未读通知');const retryStart=calls.length;
+  refuseNext='GET';await page.getByRole('button',{name:'加载更早通知'}).focus();await page.keyboard.press('Enter');await page.getByRole('button',{name:'重试加载'}).waitFor();
+  a.equal(await page.evaluate(()=>document.activeElement.dataset.control),'more');a.equal(calls.length,retryStart+1);
+  db.prepare('DELETE FROM rm_notices WHERE account_id=? AND id=?').run('B',27);await page.keyboard.press('Enter');await wait('翻页位置已失效，暂时显示上次读取的通知，请从首页刷新');
+  a.equal(await page.evaluate(()=>document.activeElement.dataset.control),'refresh');a.equal(await rows.count(),20);a.equal(calls.length,retryStart+2);
+  await page.keyboard.press('Enter');await wait('已加载 20 条未读通知，还有更早的未读通知');a.equal(await page.locator('[data-control="row:27"]').count(),0);a.equal(await page.locator('[data-control="row:26"]').count(),1);
+  a.deepEqual(calls.slice(retryStart),[['GET',base+'?unread=1&after=27',503],['GET',base+'?unread=1&after=27',400],['GET',base+'?unread=1',200]]);
+  console.log('PASS keyboard paging recovers from temporary failure then expired cursor only on explicit input');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
