@@ -4,12 +4,13 @@ const gate=require('./generation-gate.cjs'),{createHash}=require('node:crypto');
 // Copy strings, not a live request object. No endpoint, credentials, logging or provider client.
 const models=new Map([['atria','Atria-Dawn'],['agnes','agnes-3.0-flash']]);
 const exact=(o,ks)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
+const fingerprint=({postId,provider,body})=>createHash('sha256').update(JSON.stringify(['replymate:x:text:v1',postId,provider,body])).digest('hex');
 module.exports=function reviewedGeneration({consume,dispatch}){
  if(typeof consume!=='function'||typeof dispatch!=='function')throw TypeError('generation adapters required');
  return async function submit(token,id,input){
   const snapshot=validated(input);if(!snapshot)return {status:'invalid'};
   const {postId,provider,body}=snapshot;
-  const digest=createHash('sha256').update(JSON.stringify(['replymate:x:text:v1',postId,provider,body])).digest('hex');
+  const digest=fingerprint(snapshot);
   return gate({consume,dispatch:meta=>dispatch(Object.freeze({...meta,provider,body}))})(token,id,digest);
  };
 };
@@ -31,12 +32,20 @@ module.exports.reviewSession=function reviewSession(adapters){
  function preview(id,input){
   cancel();if(!token)return {status:'sign_in'};
   const seen=validated(input);if(!seen||typeof id!=='string'||!id.length)return {status:'invalid'};
-  const key=Symbol(),turn=epoch;ticket=key;
+  const key=Symbol(),turn=epoch;ticket=key;let inquire=false;
   return {status:'review',request:seen,async confirm(current){
    if(turn!==epoch||ticket!==key)return {status:'discarded'};
    ticket=null;const now=validated(current);
    if(!now||now.postId!==seen.postId||now.provider!==seen.provider||now.body!==seen.body)return {status:'changed'};
-   const result=await submit(token,id,seen);return turn===epoch?result:{status:'discarded'};
+   const result=await submit(token,id,seen);if(turn!==epoch)return {status:'discarded'};
+   inquire=result.status==='unconfirmed'||result.status==='already_accounted';return result;
+  },async checkAccounting(){
+   if(turn!==epoch)return {status:'discarded'};
+   if(!inquire)return {status:'not_applicable'};
+   if(typeof adapters.inspect!=='function')return {status:'unavailable'};
+   let status;try{status=(await adapters.inspect(token,id,fingerprint(seen)))?.status;}catch{}
+   if(turn!==epoch)return {status:'discarded'};
+   return {status:['accounted','not_recorded','conflict','denied'].includes(status)?status:'unavailable'};
   }};
  }
  return {connect,disconnect,cancel,preview};
