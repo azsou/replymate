@@ -31,7 +31,7 @@ module.exports=function noticeClient(send){
  async function markFrom(target,id){
   if(writing)return 'not_sent';writing=true;const e=epoch;
   try{const result=await target.markVisible(id);if(e!==epoch)return 'discarded';
-   if(result==='sign_in')disconnect();else if(result==='confirmed'||result==='unconfirmed'){++sequence;if(target!==unread||result!=='confirmed')bindUnread?.();if(target===unread)bindAll?.();}
+   if(result==='sign_in')disconnect();else if(result==='confirmed'||result==='unconfirmed'){++sequence;if(result==='confirmed'){const peer=target===unread?view:unread;if(!peer.applyConfirmed(id))(peer===view?bindAll:bindUnread)?.();}else{bindUnread?.();if(target===unread)bindAll?.();}}
    return result;
   }finally{if(epoch===e)writing=false;}
  }

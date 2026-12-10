@@ -28,8 +28,13 @@ module.exports=function pages(read,mark,unreadOnly=false){
   if(response?.status===401){view={state:'sign_in',rows:[],next:null};return 'sign_in';}
   if(response?.status===404&&response.body?.error==='NOT_FOUND'){view={state:'notice_missing',rows:view.rows,next:null};return 'unconfirmed';}
   if(response?.status!==200||response.body?.version!==1||response.body?.id!==id||response.body?.read!==true)return 'unconfirmed';
-  if(unreadOnly){const rows=view.rows.filter(r=>r.id!==id);view=rows.length||view.next!==null?{...view,rows}:{state:'empty',rows:[],next:null};return 'confirmed';}
-  view={...view,rows:view.rows.map(r=>r.id===id?{...r,read:true,label:'已读'}:r)};return 'confirmed';
+  applyConfirmed(id);return 'confirmed';
  }
- return {snapshot,markVisible,refresh:()=>load(false),more:()=>load(true),dispose(){closed=true;boundary=null;++generation;busy=false;view={state:'closed',rows:[],next:null};}};
+ function applyConfirmed(id){
+  if(closed||busy||marking||!['ready','empty','more_unavailable'].includes(view.state))return false;
+  if(!view.rows.some(r=>r.id===id&&!r.read))return true;
+  if(unreadOnly){const rows=view.rows.filter(r=>r.id!==id);view=rows.length||view.next!==null?{...view,rows}:{state:'empty',rows:[],next:null};return true;}
+  view={...view,rows:view.rows.map(r=>r.id===id?{...r,read:true,label:'已读'}:r)};return true;
+ }
+ return {snapshot,applyConfirmed,markVisible,refresh:()=>load(false),more:()=>load(true),dispose(){closed=true;boundary=null;++generation;busy=false;view={state:'closed',rows:[],next:null};}};
 };
