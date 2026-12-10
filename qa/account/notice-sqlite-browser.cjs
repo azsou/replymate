@@ -11,7 +11,7 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   const service=account('notice-service')(db,{now}),counts=account('notice-read-state').create(db,{now}),put=db.prepare('INSERT INTO rm_notices VALUES(?,?,?,?)');
   for(let n=1;n<=21;n++)put.run('A',n,'account_updated',n);put.run('B',1,'quota_period_updated',1);
   browser=await chromium.launch({channel:'chromium',headless:true});const page=await browser.newPage({offline:true});await page.setContent('<main></main>');
-  const calls=[];await page.exposeFunction('fixtureTransport',req=>{const r=service(req);calls.push([req.method,req.url,r.status]);return r;});
+  let loseNextMark=false;const calls=[];await page.exposeFunction('fixtureTransport',req=>{const r=service(req);calls.push([req.method,req.url,r.status]);if(loseNextMark&&req.method==='POST'){loseNextMark=false;throw Error('fixture lost receipt');}return r;});
   // Actual client modules; only the local transport and identity verifier are injected.
   for(const n of ['quota','sync-appearance','sync-appearance-review','sync-appearance-restore','logout-client','notice-present','notice-pages','notice-session-view','notice-client','notice-view-status','notice-panel','notice-binding','notice-dom','notice-host','session-client']){
    const src=fs.readFileSync(require.resolve('../../server/account/'+n+'.cjs'),'utf8');await page.addScriptTag({content:`(()=>{const m=window.modules??={};const module={exports:{}};const require=k=>{if(!Object.hasOwn(m,k))throw Error('unavailable module '+k);return m[k];};${src}\nm[${JSON.stringify('./'+n+'.cjs')}]=module.exports;})();`});
@@ -28,8 +28,15 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await wait('尚未读取通知');a.equal(await rows.count(),0);a.equal(calls.length,6);
   await click('刷新');await wait('已加载 20 条通知');a.equal(await rows.count(),20);
   a.deepEqual(calls.slice(6),[['GET',base,200]]);a.equal(counts.summary(fresh).unread,20);
+  // Lose the response after SQLite has committed. A read, not a second write, settles the UI.
+  loseNextMark=true;await rows.first().getByRole('button',{name:'标为已读'}).click();await wait('未确认标记结果，请刷新核对');
+  a.equal(await rows.first().getByRole('button',{name:'标为已读'}).isDisabled(),true);a.equal(counts.summary(fresh).unread,19);
+  a.equal(await rows.first().getByText('未读',{exact:true}).count(),1);a.equal(calls.length,8);
+  await click('刷新核对');await rows.first().getByText('已读',{exact:true}).waitFor();a.equal(await rows.first().getByRole('button').count(),0);
+  a.deepEqual(calls.slice(7),[['POST',base+'/21/read',200],['GET',base,200]]);a.equal(counts.summary(fresh).unread,19);
+  console.log('PASS lost committed mark reconciled by one explicit browser read and no repeated write');
   await page.evaluate(()=>client.openNoticePanel().dispose());await wait('收件箱已关闭');
-  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,7);
+  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,9);
   console.log('PASS explicit reauthentication restores only on refresh; manual close is not expiry');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}
