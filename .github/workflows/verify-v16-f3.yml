@@ -99,6 +99,7 @@ jobs:
           grep -Fxq "PASS SQLite accounting for ten browser cases including two exhausted requests without dispatch" "$RUNNER_TEMP/xflow.log" || rc=1
           grep -Fxq "PASS two lost X receipts: no candidates, one debit, one exchange and two read-only inquiries" "$RUNNER_TEMP/xflow.log" || rc=1
           grep -Fxq "PASS two real stop clicks after debit suppress valid late replies without retry or rollback" "$RUNNER_TEMP/xflow.log" || rc=1
+          grep -Fxq "PASS four pre-dispatch X cancellations or stale post checks with zero requests and zero ledger writes" "$RUNNER_TEMP/xflow.log" || rc=1
           grep -Fxq "PASS B12 exact English clipboard, warning, denial and stale selection" "$RUNNER_TEMP/xflow.log" || rc=1
           wait "$advanced" || rc=1; cat "$RUNNER_TEMP/advanced.log"; grep -Fxq "PASS C1 advanced accordion, jump chips, keyboard, dark, narrow and isolation" "$RUNNER_TEMP/advanced.log" || rc=1
           wait "$ui" || rc=1; cat "$RUNNER_TEMP/ui.log"; for page in popup current library; do grep -Fxq "PASS UI1 $page" "$RUNNER_TEMP/ui.log" || rc=1; done
