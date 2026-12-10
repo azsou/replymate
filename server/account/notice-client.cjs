@@ -4,8 +4,8 @@ const sessionView=require('./notice-session-view.cjs');
 module.exports=function noticeClient(send){
  if(typeof send!=='function')throw TypeError('notice transport required');
  const view=sessionView(),unread=sessionView(),base='/v1/account/notices';
- let bindUnread=null,countRequest=null,epoch=0,sequence=0;
- function disconnect(){++epoch;countRequest=null;bindUnread=null;unread.disconnect();view.disconnect();}
+ let bindAll=null,writing=false,bindUnread=null,countRequest=null,epoch=0,sequence=0;
+ function disconnect(){++epoch;writing=false;bindAll=null;countRequest=null;bindUnread=null;unread.disconnect();view.disconnect();}
  async function unreadCount(){
   if(!countRequest)return {state:'sign_in'};
   const current=epoch,seq=++sequence;let res;try{res=await countRequest();}catch{}
@@ -20,13 +20,20 @@ module.exports=function noticeClient(send){
   if(typeof token!=='string'||token.length!==68||!/^rm1_[a-f0-9]{64}$/.test(token)){return false;}
   const request=(method,url)=>send({method,url,headers:{authorization:'Bearer '+token}});
   countRequest=()=>request('GET',base+'/unread-count');
+  const mark=id=>request('POST',base+'/'+id+'/read');
   bindUnread=()=>unread.connect(async after=>{
    const r=await request('GET',base+'?unread=1'+(after===undefined?'':'&after='+after));
    if(r?.status===200&&Array.isArray(r.body?.items)&&r.body.items.some(item=>item?.read!==false))return {status:502};return r;
-  },()=>{throw Error('read-only view');});bindUnread();
-  return view.connect(after=>request('GET',after===undefined?base:base+'?after='+after),id=>request('POST',base+'/'+id+'/read'));
+  },mark);bindUnread();
+  bindAll=()=>view.connect(after=>request('GET',after===undefined?base:base+'?after='+after),mark);return bindAll();
  }
  async function list(op,target=view){const e=epoch;const result=await target[op]();if(e===epoch&&countRequest&&result.state==='sign_in')disconnect();return e!==epoch&&result.state!=='sign_in'?{state:'discarded',rows:[],next:null}:result;}
- async function markVisible(id){const e=epoch;const result=await view.markVisible(id);if(e!==epoch)return 'discarded';if(result==='sign_in')disconnect();else if(result==='confirmed'||result==='unconfirmed'){++sequence;bindUnread?.();}return result;}
- return {unreadSnapshot:unread.snapshot,refreshUnread:()=>list('refresh',unread),moreUnread:()=>list('more',unread),snapshot:view.snapshot,refresh:()=>list('refresh'),more:()=>list('more'),markVisible,connect,disconnect,unreadCount};
+ async function markFrom(target,id){
+  if(writing)return 'not_sent';writing=true;const e=epoch;
+  try{const result=await target.markVisible(id);if(e!==epoch)return 'discarded';
+   if(result==='sign_in')disconnect();else if(result==='confirmed'||result==='unconfirmed'){++sequence;bindUnread?.();if(target===unread)bindAll?.();}
+   return result;
+  }finally{if(epoch===e)writing=false;}
+ }
+ return {unreadSnapshot:unread.snapshot,refreshUnread:()=>list('refresh',unread),moreUnread:()=>list('more',unread),snapshot:view.snapshot,refresh:()=>list('refresh'),more:()=>list('more'),markVisible:id=>markFrom(view,id),markUnreadVisible:id=>markFrom(unread,id),connect,disconnect,unreadCount};
 };
