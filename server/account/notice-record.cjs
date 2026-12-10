@@ -10,7 +10,9 @@ module.exports=function recorder(db){
   db.exec('BEGIN IMMEDIATE');try{
    let status='denied';if(active.get(account)){const old=get.get(account,id);
     if(old)status=old.kind===kind&&old.created_ms===createdMs?'already_recorded':'conflict';
-    else{put.run(account,id,kind,createdMs);status='recorded';}}
+    else{put.run(account,id,kind,createdMs);const stored=get.get(account,id);
+     if(!stored||stored.kind!==kind||stored.created_ms!==createdMs)throw Error('notice not recorded as supplied');
+     status='recorded';}}
    db.exec('COMMIT');return {status};
   }catch(e){db.exec('ROLLBACK');throw e;}
  };

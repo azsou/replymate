@@ -107,3 +107,8 @@ test('notice receipt: confirm read only if this account has a persisted marker',
  f.db.exec('CREATE TRIGGER fixture_missing_marker '+clause);const r=mark();a.equal(r.status,503);a.deepEqual(r.body,{error:'NOTICES_UNAVAILABLE'});a.equal(count(f.ta),1);a.equal(h(request(f.ta)).body.items[0].read,false);f.db.exec('DROP TRIGGER fixture_missing_marker');}
  a.equal(mark().status,200);a.equal(mark().status,200);a.equal(count(f.ta),0);a.equal(count(f.tb),1);a.equal(h(request(f.ta)).body.items[0].read,true);a.equal(f.db.prepare('SELECT COUNT(*) n FROM rm_notice_reads').get().n,1);
 });
+test('record: acknowledge only exact stored event; roll back skipped, removed or rewritten rows',async t=>{
+ const f=await setup(t),record=makeRecorder(f.db),write=()=>record('A',7,'quota_period_updated',9);record('B',7,'account_updated',3);
+ for(const clause of ['BEFORE INSERT ON rm_notices BEGIN SELECT RAISE(IGNORE);END','AFTER INSERT ON rm_notices BEGIN DELETE FROM rm_notices WHERE account_id=NEW.account_id AND id=NEW.id;END',"AFTER INSERT ON rm_notices BEGIN UPDATE rm_notices SET kind='account_updated',created_ms=0 WHERE account_id=NEW.account_id AND id=NEW.id;END"]){f.db.exec('CREATE TRIGGER fixture_record '+clause);a.throws(write);a.deepEqual(f.read(f.ta).items,[]);a.deepEqual(f.read(f.tb).items,[{id:7,kind:'account_updated',createdMs:3}]);f.db.exec('DROP TRIGGER fixture_record');}
+ a.equal(write().status,'recorded');a.equal(write().status,'already_recorded');a.equal(record('A',7,'account_updated',9).status,'conflict');a.deepEqual(f.read(f.ta).items,[{id:7,kind:'quota_period_updated',createdMs:9}]);
+});
