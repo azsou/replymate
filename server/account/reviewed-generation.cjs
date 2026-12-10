@@ -38,7 +38,7 @@ module.exports.reviewSession=function reviewSession(adapters){
    ticket=null;const now=validated(current);
    if(!now||now.postId!==seen.postId||now.provider!==seen.provider||now.body!==seen.body)return {status:'changed'};
    const result=await submit(token,id,seen);if(turn!==epoch)return {status:'discarded'};
-   inquire=result.status==='unconfirmed'||result.status==='already_accounted';return result;
+   inquire=['unconfirmed','already_accounted','invalid_result'].includes(result.status);return result;
   },async checkAccounting(){
    if(turn!==epoch)return {status:'discarded'};
    if(!inquire)return {status:'not_applicable'};
