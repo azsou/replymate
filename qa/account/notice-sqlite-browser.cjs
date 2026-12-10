@@ -46,8 +46,17 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   a.deepEqual(calls.slice(9),[['POST',base+'/20/read',503],['GET',base,503],['GET',base,200]]);
   await mark.click();await wait('已确认标为已读');a.equal(counts.summary(fresh).unread,18);a.deepEqual(calls.slice(12),[['POST',base+'/20/read',200]]);
   console.log('PASS unsuccessful mark and failed readback keep warning until explicit successful recheck');
+  // A new arrival moves the affected row from the end of page one onto page two.
+  loseNextMark=true;await rows.last().getByRole('button',{name:'标为已读'}).click();await wait('未确认标记结果，请刷新核对');
+  put.run('A',22,'account_updated',22);await click('刷新核对');await wait('已加载 20 条通知');
+  a.equal(await page.getByText('本页未找到这条通知，可加载更早通知继续核对',{exact:true}).count(),1);
+  a.deepEqual(calls.slice(13),[['POST',base+'/2/read',200],['GET',base,200]]);
+  await click('加载更早通知');await wait('已加载 22 条通知');await rows.nth(20).getByText('已读',{exact:true}).waitFor();
+  a.equal(await page.getByText('本页未找到这条通知，可加载更早通知继续核对',{exact:true}).count(),0);
+  a.deepEqual(calls.slice(15),[['GET',base+'?after=3',200]]);a.equal(counts.summary(fresh).unread,18);
+  console.log('PASS pushed-out all-notices row needs explicit older-page readback, no second write');
   await page.evaluate(()=>client.openNoticePanel().dispose());await wait('收件箱已关闭');
-  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,13);
+  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,16);
   console.log('PASS explicit reauthentication restores only on refresh; manual close is not expiry');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}
