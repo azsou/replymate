@@ -13,6 +13,7 @@ module.exports=function pages(read,mark){
   const page=present(response);
   if(closed||generation!==key)return snapshot();busy=false;
   if(!append&&temporary&&prior.length){view={state:'refresh_unavailable',rows:prior,next:null};return snapshot();}
+  if(append&&response?.status===400&&response.body?.error==='INVALID_CURSOR'){view={state:'cursor_expired',rows:prior,next:null};return snapshot();}
   if(append&&temporary){view={state:'more_unavailable',rows:prior,next:anchor};return snapshot();}
   if(append&&['ready','empty'].includes(page.state)){
    const seen=new Set(prior.map(r=>r.id));view=(page.rows.some(r=>seen.has(r.id))||(page.rows.length&&!present.older(page.rows[0],prior.at(-1))))?{state:'unavailable',rows:[],next:null}:{state:'ready',rows:prior.concat(page.rows),next:page.next};
