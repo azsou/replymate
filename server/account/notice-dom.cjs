@@ -1,7 +1,7 @@
 'use strict';
 // Synchronous DOM renderer for one provided host. No remote transport or global mount.
 module.exports=function noticeDOM(host){
- const doc=host.ownerDocument;
+ const doc=host.ownerDocument;let priorTab=null,priorIds=new Set(),paging=false;
  return function render(s,k){
   const frag=doc.createDocumentFragment(),node=(parent,tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;parent.append(e);return e;};
   const focusKey=host.contains(doc.activeElement)?doc.activeElement.dataset?.control:null;
@@ -10,10 +10,13 @@ module.exports=function noticeDOM(host){
   for(const [tab,label] of [['all','全部'],['unread','未读']])button(nav,tab,label,open,()=>k.select(tab)).setAttribute('aria-pressed',String(s.tab===tab));
   const needsCheck=s.feedback?.status==='unconfirmed';
   button(nav,'refresh',needsCheck?'刷新核对':'刷新',s.canRefresh,()=>k.refresh());
-  if(s.pageAction==='more'||s.pageAction==='retry_more')button(nav,'more',s.pageAction==='more'?'加载更早通知':'重试加载',true,()=>k.page());
+  if(s.state==='loading_more'){const busy=button(nav,'more','正在加载更早通知',true,()=>{});busy.setAttribute('aria-disabled','true');}
+  else if(s.pageAction==='more'||s.pageAction==='retry_more')button(nav,'more',s.pageAction==='more'?'加载更早通知':'重试加载',true,()=>k.page());
   node(frag,'p',s.message).setAttribute('role','status');const list=node(frag,'ul');
-  for(const r of s.rows){const li=node(list,'li');node(li,'span',r.title);const uncertain=needsCheck&&s.feedback.id===r.id;const status=r.pending?'正在标记':uncertain?'待核对（上次读取：'+r.label+'）':r.label;node(li,'span',status);if(!r.read)button(li,'mark:'+r.id,'标为已读',r.canMarkRead&&!(needsCheck&&s.feedback.id===r.id),()=>k.mark(r.id)).setAttribute('aria-description',r.title+'，'+status);}
+  let firstNew=null;const items=new Map();
+  for(const r of s.rows){const li=node(list,'li');li.tabIndex=-1;li.dataset.control='row:'+r.id;items.set(li.dataset.control,li);if(!firstNew&&!priorIds.has(r.id))firstNew=li;node(li,'span',r.title);const uncertain=needsCheck&&s.feedback.id===r.id;const status=r.pending?'正在标记':uncertain?'待核对（上次读取：'+r.label+'）':r.label;node(li,'span',status);if(!r.read)button(li,'mark:'+r.id,'标为已读',r.canMarkRead&&!(needsCheck&&s.feedback.id===r.id),()=>k.mark(r.id)).setAttribute('aria-description',r.title+'，'+status);}
   if(s.feedback)node(frag,'p',s.feedback.message).setAttribute('role','status');host.replaceChildren(frag);
-  if(focusKey&&open){const same=buttons.get(focusKey);(same&&!same.disabled?same:buttons.get(s.tab))?.focus({preventScroll:true});}
+  if(focusKey&&open){const appended=focusKey==='more'&&priorTab===s.tab&&paging&&s.state==='ready'&&firstNew;const same=appended||buttons.get(focusKey)||items.get(focusKey);(same&&!same.disabled?same:buttons.get(s.tab))?.focus({preventScroll:!appended});}
+  priorIds=new Set(s.rows.map(r=>r.id));priorTab=s.tab;paging=s.state==='loading_more';
  };
 };

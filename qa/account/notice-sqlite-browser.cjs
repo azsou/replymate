@@ -18,7 +18,10 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   }
   await page.evaluate(t=>{window.client=modules['./session-client.cjs'](fixtureTransport);window.show=token=>{if(!client.connect(token))throw Error('fixture session rejected');modules['./notice-host.cjs'](document.querySelector('main'),client);};show(t);},ta);
   const click=name=>page.getByRole('button',{name,exact:true}).click(),wait=t=>page.getByText(t,{exact:true}).waitFor(),rows=page.locator('li');a.deepEqual(calls,[]);
-  await click('刷新');await wait('已加载 20 条通知');a.equal(await rows.count(),20);await click('加载更早通知');await wait('已加载 21 条通知');
+  await click('刷新');await wait('已加载 20 条通知');a.equal(await rows.count(),20);await page.getByRole('button',{name:'加载更早通知',exact:true}).focus();await page.keyboard.press('Enter');await wait('已加载 21 条通知');
+  a.equal(await rows.last().evaluate(el=>el===document.activeElement),true);a.equal(calls.length,2);a.equal(counts.summary(ta).unread,21);
+  await page.keyboard.press('Tab');a.equal(await rows.last().getByRole('button').evaluate(el=>el===document.activeElement),true);a.equal(calls.length,2);
+  console.log('PASS keyboard paging focuses first appended notice without marking it');
   await rows.last().getByRole('button',{name:'标为已读'}).click();await wait('已确认标为已读');a.equal(counts.summary(ta).unread,20);a.equal(counts.summary(tb).unread,1);
   await click('未读');await click('刷新');await wait('已加载 20 条未读通知');a.equal(await rows.count(),20);
   await page.evaluate(t=>show(t),tb);a.equal(await rows.count(),0);await click('刷新');await wait('额度周期已更新');a.equal(await rows.count(),1);a.equal(await rows.getByRole('button',{name:'标为已读'}).isEnabled(),true);
