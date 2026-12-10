@@ -19,14 +19,14 @@ module.exports=function noticePanel(client){
    if(revision!==captured)return discarded();
    if(pending)return row?'not_sent':discarded();
    const ticket=row?{tab,id:op.id}:null;
-   const checking=!row&&feedback?.status==='unconfirmed'&&(op.action==='refresh'||tab==='all')?feedback:null;
+   const checking=!row&&feedback?.status==='unconfirmed'?feedback:null;
    // An older-page result includes retained rows. Only a newly fetched row proves its current flag.
    const freshCandidate=checking&&(op.action==='refresh'||!snapshot().rows.some(r=>r.id===checking.id));
    if(ticket)pending=ticket;if(!checking)feedback=null;
    try{const work=op.run();publish();const result=await work;if(revision!==captured)return discarded();
     if(checking&&feedback===checking&&['ready','empty'].includes(result?.state)){
-     if(tab!=='all'||(freshCandidate&&result.rows.some(r=>r.id===checking.id)))feedback=null;
-     else if(!result.rows.some(r=>r.id===checking.id))feedback={...checking,message:result.next!==null?'本页未找到这条通知，可加载更早通知继续核对':'当前列表未找到这条通知，无法确认标记结果'};
+     if(freshCandidate&&result.rows.some(r=>r.id===checking.id))feedback=null;
+     else if(!result.rows.some(r=>r.id===checking.id))feedback={...checking,message:result.next!==null?'本页未找到这条通知，可加载更早通知继续核对':tab==='unread'?'未读列表中未找到这条通知，请到全部通知核对':'当前列表未找到这条通知，无法确认标记结果'};
     }
     if(row&&(result==='confirmed'||result==='unconfirmed'))feedback={...ticket,status:result,message:result==='confirmed'?'已确认标为已读':'未确认标记结果，请刷新核对'};
     return result;}

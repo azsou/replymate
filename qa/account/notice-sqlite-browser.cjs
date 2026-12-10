@@ -55,8 +55,20 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   a.equal(await page.getByText('本页未找到这条通知，可加载更早通知继续核对',{exact:true}).count(),0);
   a.deepEqual(calls.slice(15),[['GET',base+'?after=3',200]]);a.equal(counts.summary(fresh).unread,18);
   console.log('PASS pushed-out all-notices row needs explicit older-page readback, no second write');
+  // Absence in a filtered page proves neither that the write committed nor that it failed.
+  for(const id of [23,24])put.run('A',id,'account_updated',id);
+  await click('未读');await click('刷新');await wait('已加载 20 条未读通知');
+  refuseNext='POST';await rows.last().getByRole('button').click();await wait('未确认标记结果，请刷新核对');put.run('A',25,'account_updated',25);
+  await click('刷新核对');await wait('已加载 20 条未读通知，还有更早的未读通知');
+  const olderHint='本页未找到这条通知，可加载更早通知继续核对';a.equal(await page.getByText(olderHint,{exact:true}).count(),1);
+  await click('加载更早通知');await wait('已加载 21 条未读通知');a.equal(await page.getByText(olderHint,{exact:true}).count(),0);
+  a.equal(await rows.last().getByRole('button').isEnabled(),true);a.equal(counts.summary(fresh).unread,21);
+  loseNextMark=true;await rows.last().getByRole('button').click();await wait('未确认标记结果，请刷新核对');await click('刷新核对');
+  await wait('未读列表中未找到这条通知，请到全部通知核对');a.equal(await rows.count(),20);a.equal(counts.summary(fresh).unread,20);
+  a.deepEqual(calls.slice(16),[['GET',base+'?unread=1',200],['POST',base+'/3/read',503],['GET',base+'?unread=1',200],['GET',base+'?unread=1&after=4',200],['POST',base+'/3/read',200],['GET',base+'?unread=1',200]]);
+  console.log('PASS unread readback distinguishes a displaced unread row from absence after a lost receipt');
   await page.evaluate(()=>client.openNoticePanel().dispose());await wait('收件箱已关闭');
-  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,16);
+  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,22);
   console.log('PASS explicit reauthentication restores only on refresh; manual close is not expiry');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}
