@@ -21,7 +21,7 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
  function closePanel(){panel?.dispose();panel=null;}
  function openNoticePanel(){
   if(!logout.connected())return null;
-  if(!panel||panel.isClosed())panel=makePanel({noticeCenter,noticePageAction,noticeReadAction});
+  if(!panel||panel.isClosed())panel=makePanel({noticeCenter,noticePageAction,noticeReadAction,noticeRefreshAction:tab=>noticePageAction(tab,true)});
   return panel;
  }
  function disconnect(){closePanel();generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();logout.disconnect();}
@@ -103,14 +103,16 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   const filtered=tab==='unread',snapshot=filtered?notices.unreadSnapshot():notices.snapshot();
   return {tab,...snapshot,...(filtered?describeUnreadPage:describeNotice)(snapshot)};
  }
- function noticePageAction(tab){
-  const {action,state,next}=noticeCenter(tab),session=epoch;
+ function noticePageAction(tab,forceRefresh=false){
+  const {action:offered,state,next}=noticeCenter(tab),session=epoch;
+  if(forceRefresh&&['loading','loading_more','refreshing','sign_in','closed'].includes(state))return null;
+  const action=forceRefresh?'refresh':offered;
   if(!['refresh','more','retry_more'].includes(action))return null;
   let used=false;
   return Object.freeze({tab,action,async run(){
    if(used||session!==epoch)return {state:'discarded'};used=true;
    const current=noticeCenter(tab);
-   if(current.action!==action||current.state!==state||current.next!==next)return {state:'discarded'};
+   if(current.action!==offered||current.state!==state||current.next!==next)return {state:'discarded'};
    const op=tab==='all'?(action==='refresh'?notices.refresh:notices.more):(action==='refresh'?notices.refreshUnread:notices.moreUnread);
    const result=await op();if(result.state==='discarded'||session!==epoch)return {state:'discarded'};
    return noticeCenter(tab);
@@ -126,5 +128,5 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
    return tab==='unread'?notices.markUnreadVisible(id):notices.markVisible(id);
   }});
  }
- return {openNoticePanel,noticeReadAction,noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
+ return {noticeRefreshAction:tab=>noticePageAction(tab,true),openNoticePanel,noticeReadAction,noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
 };

@@ -17,5 +17,5 @@ module.exports=function noticePanel(client){
    return revision===captured?result:discarded();
   }});
  }
- return {isClosed:()=>closed,dispose,select,snapshot,pageAction:()=>closed?null:guard(client.noticePageAction(tab),false),readAction:id=>closed?null:guard(client.noticeReadAction(tab,id),true)};
+ return {isClosed:()=>closed,dispose,select,snapshot,refreshAction:()=>closed?null:guard(client.noticeRefreshAction(tab),false),pageAction:()=>closed?null:guard(client.noticePageAction(tab),false),readAction:id=>closed?null:guard(client.noticeReadAction(tab,id),true)};
 };
