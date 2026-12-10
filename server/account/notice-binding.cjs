@@ -5,11 +5,14 @@ module.exports=function bind(panel,render){
  let active=true,frame=0;
  function paint(state){
   if(!active)return;const id=++frame,live=()=>active&&id===frame&&!panel.isClosed();
-  const rowIds=new Set(state.rows.filter(r=>r.canMarkRead).map(r=>r.id));
+  const rendered=new Map(state.rows.filter(r=>r.canMarkRead).map(r=>[r.id,{title:r.title,createdMs:r.createdMs}]));
   const refresh=state.canRefresh?panel.refreshAction():null,page=state.pageAction?panel.pageAction():null;
   const run=op=>live()&&op?op.run():Promise.resolve({state:'discarded'});
   render(state,Object.freeze({refresh:()=>run(refresh),page:()=>run(page),select:tab=>live()?panel.select(tab):{state:'discarded'},mark:async key=>{
-   if(!live())return 'discarded';if(!rowIds.has(key))return 'not_sent';const op=panel.readAction(key);return op?op.run():'not_sent';
+   if(!live())return 'discarded';const before=rendered.get(key);if(!before)return 'not_sent';
+   const current=panel.snapshot().rows.find(r=>r.id===key);
+   if(!current||current.read||current.title!==before.title||current.createdMs!==before.createdMs)return 'discarded';
+   const op=panel.readAction(key);return op?op.run():'not_sent';
   }}));
  }
  const unsubscribe=panel.subscribe(paint);function detach(){if(active){active=false;unsubscribe();}}
