@@ -28,10 +28,14 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await wait('尚未读取通知');a.equal(await rows.count(),0);a.equal(calls.length,6);
   await click('刷新');await wait('已加载 20 条通知');a.equal(await rows.count(),20);
   a.deepEqual(calls.slice(6),[['GET',base,200]]);a.equal(counts.summary(fresh).unread,20);
+  await page.evaluate(()=>{window.beforeMark=client.openNoticePanel().readAction(21);});
   // Lose the response after SQLite has committed. A read, not a second write, settles the UI.
   loseNextMark=true;await rows.first().getByRole('button',{name:'标为已读'}).click();await wait('未确认标记结果，请刷新核对');
   a.equal(await rows.first().getByRole('button',{name:'标为已读'}).isDisabled(),true);a.equal(counts.summary(fresh).unread,19);
   a.equal(await rows.first().getByText('未读',{exact:true}).count(),1);a.equal(calls.length,8);
+  const blocked=await page.evaluate(async()=>{const panel=client.openNoticePanel();return [panel.readAction(21)===null,panel.renderState().rows.find(r=>r.id===21).canMarkRead,await beforeMark.run(),panel.readFeedback()?.status];});
+  a.deepEqual(blocked,[true,false,'not_sent','unconfirmed']);a.equal(calls.length,8);
+  console.log('PASS unresolved mark cannot be reissued by a saved or fresh panel control');
   await click('刷新核对');await rows.first().getByText('已读',{exact:true}).waitFor();a.equal(await rows.first().getByRole('button').count(),0);
   a.deepEqual(calls.slice(7),[['POST',base+'/21/read',200],['GET',base,200]]);a.equal(counts.summary(fresh).unread,19);
   console.log('PASS lost committed mark reconciled by one explicit browser read and no repeated write');

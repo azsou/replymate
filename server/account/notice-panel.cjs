@@ -12,12 +12,13 @@ module.exports=function noticePanel(client){
   if(closed)return snapshot();
   if(next!==tab){const carry=tab==='unread'&&next==='all'&&feedback?.checkAll===true;tab=next;revision++;feedback=carry?{tab,id:feedback.id,status:'unconfirmed',message:'已切到全部通知，请刷新核对原通知'}:null;publish();}return snapshot();
  }
+ const needsCheck=id=>feedback?.status==='unconfirmed'&&feedback.id===id;
  function guard(op,row){
   if(!op)return null;const captured=revision;
   const discarded=()=>row?'discarded':{state:'discarded'};
   return Object.freeze({...op,async run(){
    if(revision!==captured)return discarded();
-   if(pending)return row?'not_sent':discarded();
+   if(pending||(row&&needsCheck(op.id)))return row?'not_sent':discarded();
    const ticket=row?{tab,id:op.id}:null;
    const checking=!row&&feedback?.status==='unconfirmed'?feedback:null;
    // An older-page result includes retained rows. Only a newly fetched row proves its current flag.
@@ -35,9 +36,9 @@ module.exports=function noticePanel(client){
  }
  function renderState(){
   const v=snapshot(),canMark=!pending&&['ready','more_unavailable'].includes(v.state);
-  return {...v,rows:v.rows.map(r=>({...r,pending:pending?.id===r.id,canMarkRead:canMark&&!r.read})),
+  return {...v,rows:v.rows.map(r=>({...r,pending:pending?.id===r.id,canMarkRead:canMark&&!r.read&&!needsCheck(r.id)})),
    canRefresh:!pending&&!closed&&!!client.noticeRefreshAction(tab),pageAction:pending?null:v.action,
    feedback:feedback?{...feedback}:null};
  }
- return {subscribe,renderState,readFeedback:()=>feedback?{...feedback}:null,pendingRead:()=>pending?{...pending}:null,isClosed:()=>closed,dispose,select,snapshot,refreshAction:()=>closed||pending?null:guard(client.noticeRefreshAction(tab),false),pageAction:()=>closed||pending?null:guard(client.noticePageAction(tab),false),readAction:id=>closed||pending?null:guard(client.noticeReadAction(tab,id),true)};
+ return {subscribe,renderState,readFeedback:()=>feedback?{...feedback}:null,pendingRead:()=>pending?{...pending}:null,isClosed:()=>closed,dispose,select,snapshot,refreshAction:()=>closed||pending?null:guard(client.noticeRefreshAction(tab),false),pageAction:()=>closed||pending?null:guard(client.noticePageAction(tab),false),readAction:id=>closed||pending||needsCheck(id)?null:guard(client.noticeReadAction(tab,id),true)};
 };
