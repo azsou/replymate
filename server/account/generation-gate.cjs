@@ -16,7 +16,7 @@ module.exports=function generationGate({consume,dispatch}){
    for(const row of receipt.replies){
     if(typeof row?.en!=='string'||typeof row.zh!=='string')return {status:'invalid_result'};
     const en=row.en.trim(),zh=row.zh.trim();if(en.length>500||zh.length>500||!/[a-z]/i.test(en)||/\p{Script=Han}/u.test(en)||!/\p{Script=Han}/u.test(zh))return {status:'invalid_result'};
-    const k=en.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]+/gu,'');if(seen.has(k))return {status:'invalid_result'};
+    const k=en.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{Default_Ignorable_Code_Point}]+/gu,'');if(seen.has(k))return {status:'invalid_result'};
     seen.add(k);replies.push(Object.freeze({en,zh}));
    }
    return {status:'ready',replies:Object.freeze(replies)};

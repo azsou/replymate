@@ -332,7 +332,8 @@ overlay('workspace.js','function refreshHome(){const s=rmNoteState();preview.rep
 overlay('reply-core.js','let v=c.message?.content;',"const msg=c.message;if(!msg||(Object.hasOwn(msg,'role')&&msg.role!=='assistant')||(msg.refusal!=null&&msg.refusal!=='')||msg.function_call!=null||(msg.tool_calls!=null&&(!Array.isArray(msg.tool_calls)||msg.tool_calls.length)))err('NO_COMPLETE_ANSWER');let v=msg.content;")
 overlay('reply-core.js','let c=j?.choices?.[0];',"if(!Array.isArray(j?.choices)||j.choices.length!==1)err('NO_COMPLETE_ANSWER');let c=j.choices[0];")
 overlay('reply-core.js',"let t=typeof v==='string'?v:Array.isArray(v)?v.filter(x=>x?.type==='text'&&typeof x.text==='string').map(x=>x.text).join(''):'';","let t='';if(typeof v==='string')t=v;else if(Array.isArray(v)){if(v.length>128)err('FORMAT');for(const part of v){if(part?.type!=='text'||typeof part.text!=='string'||part.text.length>24000-t.length)err('FORMAT');t+=part.text;}}")
+overlay('reply-core.js',"en.toLowerCase().normalize('NFKC').replace(/[\\s\\p{P}]+/gu,'')","en.normalize('NFKC').toLowerCase().replace(/[\\s\\p{P}\\p{Default_Ignorable_Code_Point}]+/gu,'')")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='49292c4ff798bf4e897dc61127a2d9021dd20f9d15ccb0c00790d0c44756f1b2'
+assert h=='e7c6a1a932386affd9be8ed2b6611cb41c1f802e5ecd1b592a26a580b0ec2ef3'

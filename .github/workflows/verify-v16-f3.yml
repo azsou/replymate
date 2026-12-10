@@ -104,6 +104,7 @@ jobs:
           grep -Fxq "PASS six explicit return checks with original document binding and unchanged accounting" "$RUNNER_TEMP/xflow.log" || rc=1
           grep -Fxq "PASS six X refusal tool and foreign role receipts rejected before delivery" "$RUNNER_TEMP/xflow.log" || rc=1
           grep -Fxq "PASS eight browser and account checks for single-choice text-only segmented completions" "$RUNNER_TEMP/xflow.log" || rc=1
+          grep -Fxq "PASS four visually duplicate X candidates rejected by browser and account" "$RUNNER_TEMP/xflow.log" || rc=1
           grep -Fxq "PASS B12 exact English clipboard, warning, denial and stale selection" "$RUNNER_TEMP/xflow.log" || rc=1
           wait "$advanced" || rc=1; cat "$RUNNER_TEMP/advanced.log"; grep -Fxq "PASS C1 advanced accordion, jump chips, keyboard, dark, narrow and isolation" "$RUNNER_TEMP/advanced.log" || rc=1
           wait "$ui" || rc=1; cat "$RUNNER_TEMP/ui.log"; for page in popup current library; do grep -Fxq "PASS UI1 $page" "$RUNNER_TEMP/ui.log" || rc=1; done
