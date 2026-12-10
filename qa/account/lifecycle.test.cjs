@@ -155,3 +155,8 @@ test('completion dispatch: refusal, foreign role and tool intent never become us
  for(const [i,extra] of [{refusal:'declined'},{role:'user'},{role:'tool'},{tool_calls:[{type:'function'}]},{function_call:{name:'fixture'}},{tool_calls:'malformed'}].entries()){msg=extra;a.deepEqual(await run('fixture','g'+i,x),{status:'invalid_result'});}
  msg={role:'assistant',refusal:null,tool_calls:[],function_call:null};a.deepEqual(await run('fixture','g6',x),{status:'ready',replies});a.equal(calls,7);
 });
+test('account quota receipt: impossible UTC boundary or partial remaining is not a usable snapshot',async t=>{
+ const f=fx(t),{token}=await f.manager.issue(f.proofB),good=await f.read(token),q=good.body.quota;let value,calls=0;const c=require('../../server/account/session-client.cjs')(()=>{calls++;return value});c.connect(token);a.ok(q.remaining>1);
+ for(const patch of [{resetAt:'2030-02-30T00:00:00Z'},{resetAt:'2030-01-01'},{resetAt:'2030-01-01T00:00:00'},{remaining:q.remaining-1}]){value={...good,body:{...good.body,quota:{...q,...patch}}};a.deepEqual(await c.accountState(),{status:'unavailable'});a.ok(c.connected());}
+ a.equal(calls,4);value={...good,body:{...good.body,quota:{...q,resetAt:'2032-02-29T00:00:00.123Z'}}};a.equal((await c.accountState()).quota.remaining,q.remaining);value={...good,body:{...good.body,quota:{...q,remaining:0},capabilities:{...good.body.capabilities,generate:false}}};a.equal((await c.accountState()).quota.remaining,0);a.equal(calls,6);
+});

@@ -1,4 +1,5 @@
 'use strict';
+const {utcBoundary}=require('./quota.cjs');
 const {reviewSession}=require('./reviewed-generation.cjs');
 const makeRestore=require('./sync-appearance-restore.cjs');
 const snapshot=require('./sync-appearance.cjs');
@@ -34,8 +35,8 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   const count=n=>Number.isSafeInteger(n)&&n>=0;
   if(response?.status!==200||b?.version!==1||typeof ac?.id!=='string'||!ac.id||!['active','suspended'].includes(ac.status)||
      !['free','pro'].includes(b.plan)||!['none','active','past_due','canceled'].includes(b.billing)||
-     !count(q?.used)||!count(q.limit)||!count(q.remaining)||q.remaining>Math.max(0,q.limit-q.used)||
-     !['day','month'].includes(q.period)||typeof q.resetAt!=='string'||!Number.isFinite(Date.parse(q.resetAt))||
+     !count(q?.used)||!count(q.limit)||!count(q.remaining)||(q.remaining!==0&&q.remaining!==Math.max(0,q.limit-q.used))||
+     !['day','month'].includes(q.period)||!Number.isFinite(utcBoundary(q.resetAt))||
      typeof c?.generate!=='boolean'||typeof c.syncEligible!=='boolean'||(c.generate&&!q.remaining)||
      (ac.status==='suspended'&&(c.generate||c.syncEligible)))return {status:'unavailable'};
   return {status:'ready',account:{id:ac.id,status:ac.status},plan:b.plan,billing:b.billing,
