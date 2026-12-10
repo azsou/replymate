@@ -67,8 +67,14 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await wait('未读列表中未找到这条通知，请到全部通知核对');a.equal(await rows.count(),20);a.equal(counts.summary(fresh).unread,20);
   a.deepEqual(calls.slice(16),[['GET',base+'?unread=1',200],['POST',base+'/3/read',503],['GET',base+'?unread=1',200],['GET',base+'?unread=1&after=4',200],['POST',base+'/3/read',200],['GET',base+'?unread=1',200]]);
   console.log('PASS unread readback distinguishes a displaced unread row from absence after a lost receipt');
+  await click('全部');a.equal(calls.length,22);
+  const carried='已切到全部通知，请刷新核对原通知';a.equal(await page.getByText(carried,{exact:true}).count(),1);
+  await click('刷新核对');await wait(olderHint);await click('加载更早通知');await wait('已加载 25 条通知');
+  await rows.nth(22).getByText('已读',{exact:true}).waitFor();a.equal(await page.getByText(olderHint,{exact:true}).count(),0);
+  a.deepEqual(calls.slice(22),[['GET',base,200],['GET',base+'?after=6',200]]);
+  console.log('PASS unread-to-all handoff carries target without a request; explicit reads find its committed state');
   await page.evaluate(()=>client.openNoticePanel().dispose());await wait('收件箱已关闭');
-  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,22);
+  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,24);
   console.log('PASS explicit reauthentication restores only on refresh; manual close is not expiry');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}

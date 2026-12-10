@@ -10,7 +10,7 @@ module.exports=function noticePanel(client){
  function select(next){
   if(next!=='all'&&next!=='unread')throw TypeError('expected all or unread');
   if(closed)return snapshot();
-  if(next!==tab){tab=next;revision++;feedback=null;publish();}return snapshot();
+  if(next!==tab){const carry=tab==='unread'&&next==='all'&&feedback?.checkAll===true;tab=next;revision++;feedback=carry?{tab,id:feedback.id,status:'unconfirmed',message:'已切到全部通知，请刷新核对原通知'}:null;publish();}return snapshot();
  }
  function guard(op,row){
   if(!op)return null;const captured=revision;
@@ -26,7 +26,7 @@ module.exports=function noticePanel(client){
    try{const work=op.run();publish();const result=await work;if(revision!==captured)return discarded();
     if(checking&&feedback===checking&&['ready','empty'].includes(result?.state)){
      if(freshCandidate&&result.rows.some(r=>r.id===checking.id))feedback=null;
-     else if(!result.rows.some(r=>r.id===checking.id))feedback={...checking,message:result.next!==null?'本页未找到这条通知，可加载更早通知继续核对':tab==='unread'?'未读列表中未找到这条通知，请到全部通知核对':'当前列表未找到这条通知，无法确认标记结果'};
+     else if(!result.rows.some(r=>r.id===checking.id))feedback={...checking,checkAll:tab==='unread'&&result.next===null,message:result.next!==null?'本页未找到这条通知，可加载更早通知继续核对':tab==='unread'?'未读列表中未找到这条通知，请到全部通知核对':'当前列表未找到这条通知，无法确认标记结果'};
     }
     if(row&&(result==='confirmed'||result==='unconfirmed'))feedback={...ticket,status:result,message:result==='confirmed'?'已确认标为已读':'未确认标记结果，请刷新核对'};
     return result;}
