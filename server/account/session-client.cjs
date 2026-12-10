@@ -7,6 +7,7 @@ const makeReview=require('./sync-appearance-review.cjs');
 const makeLogout=require('./logout-client.cjs');
 const describeNotice=require('./notice-view-status.cjs');
 const describeUnreadPage=describeNotice.unreadPage;
+const makePanel=require('./notice-panel.cjs');
 const makeNotices=require('./notice-client.cjs');
 // One owner of connection changes. Expose reads and explicit actions, not the child connect methods.
 module.exports=function sessionClient(send,local=null,generationAdapters=null){
@@ -16,7 +17,14 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
  const generation=generationAdapters===null?null:reviewSession(generationAdapters);
  const logout=makeLogout(send);let restore=null, review=null, epoch=0, read=null, sequence=0, consentRequest=null, consentBusy=false;
  const notices=makeNotices(async req=>{const id=epoch;const result=await send(req);if(id===epoch&&result?.status===401)disconnect();return result;});
- function disconnect(){generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();logout.disconnect();}
+ let panel=null;
+ function closePanel(){panel?.dispose();panel=null;}
+ function openNoticePanel(){
+  if(!logout.connected())return null;
+  if(!panel||panel.isClosed())panel=makePanel({noticeCenter,noticePageAction,noticeReadAction});
+  return panel;
+ }
+ function disconnect(){closePanel();generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();logout.disconnect();}
  function connect(token){disconnect();if(!logout.connect(token))return false;if(!notices.connect(token)){disconnect();return false;}
   generation?.connect(token);
   const id=epoch;
@@ -25,7 +33,7 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   review=makeReview({read:()=>appearance('GET'),save:body=>appearance('PUT',body)});
   consentRequest=method=>send({method,url:'/v1/account/sync-consent',headers:{authorization:'Bearer '+token}});
   read=()=>send({method:'GET',url:'/v1/account/state',headers:{authorization:'Bearer '+token}});return true;}
- function signOut(){generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();return logout.logout();}
+ function signOut(){closePanel();generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();return logout.logout();}
  async function accountState(){
   if(!read)return {status:'sign_in'};
   const id=epoch, serial=++sequence;let response;
@@ -118,5 +126,5 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
    return tab==='unread'?notices.markUnreadVisible(id):notices.markVisible(id);
   }});
  }
- return {noticeReadAction,noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
+ return {openNoticePanel,noticeReadAction,noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
 };
