@@ -8,7 +8,7 @@ module.exports=function pages(read,mark){
   // Keep the pending write and its receipt bound to the current list generation.
   if(closed||marking||(append&&(busy||view.next===null)))return snapshot();
   const key=++generation,anchor=append?view.next:undefined,prior=append?view.rows:[];
-  marking=false;busy=true;if(!append)view={state:'loading',rows:[],next:null};
+  marking=false;busy=true;view=append?{state:'loading_more',rows:prior,next:anchor}:{state:'loading',rows:[],next:null};
   let response,temporary=false;try{response=await read(anchor);temporary=response?.status===503;}catch{temporary=true;}
   const page=present(response);
   if(closed||generation!==key)return snapshot();busy=false;
