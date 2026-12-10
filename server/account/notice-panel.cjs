@@ -1,10 +1,12 @@
 'use strict';
 // UI-independent controller. Selecting a tab only reads the existing local snapshot.
 module.exports=function noticePanel(client){
- let tab='all',revision=0;
- const snapshot=()=>client.noticeCenter(tab);
+ let tab='all',revision=0,closed=false;
+ function dispose(){if(!closed){closed=true;revision++;client=null;}}
+ const snapshot=()=>closed?{tab,state:'closed',rows:[],next:null,message:'收件箱已关闭',action:null}:client.noticeCenter(tab);
  function select(next){
   if(next!=='all'&&next!=='unread')throw TypeError('expected all or unread');
+  if(closed)return snapshot();
   if(next!==tab){tab=next;revision++;}return snapshot();
  }
  function guard(op,row){
@@ -15,5 +17,5 @@ module.exports=function noticePanel(client){
    return revision===captured?result:discarded();
   }});
  }
- return {select,snapshot,pageAction:()=>guard(client.noticePageAction(tab),false),readAction:id=>guard(client.noticeReadAction(tab,id),true)};
+ return {dispose,select,snapshot,pageAction:()=>closed?null:guard(client.noticePageAction(tab),false),readAction:id=>closed?null:guard(client.noticeReadAction(tab,id),true)};
 };
