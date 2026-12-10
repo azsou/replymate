@@ -118,3 +118,7 @@ test('notice ordering: reject newer rows in older pages, including misplaced tim
  const first=reply(Array.from({length:20},(_,i)=>row(30-i,10)),true);
  for(const next of [row(90,11),row(90,10),row(10,10),row(90,9)]){const calls=[],p=pages(after=>{calls.push(after);return after===undefined?first:reply([next]);});a.equal((await p.refresh()).next,11);const r=await p.more();if(next.createdMs<10||next.id<11){a.equal(r.state,'ready');a.equal(r.rows.length,21);a.equal(r.rows.at(-1).id,next.id);}else a.deepEqual(r,bad);a.deepEqual(calls,[undefined,11]);}
 });
+test('notice count: ambiguous mark invalidates outstanding count without inventing a decrement',async t=>{
+ const f=await readState(t),h=noticeService(f.db,{now:()=>10});for(const [token,user,committed] of [[f.ta,'A',true],[f.tb,'B',false]]){
+ f.put.run(user,8,'account_updated',9);let release,writes=0,reads=0;const c=noticeClient(async req=>{if(req.method==='POST'){writes++;if(committed)h(req);throw Error('no receipt');}if(req.url.endsWith('unread-count')&&++reads===1){const stale=h(req);return new Promise(r=>{release=()=>r(stale);});}return h(req);});c.connect(token);await c.refresh();const old=c.unreadCount();a.equal(await c.markVisible(8),'unconfirmed');a.equal(c.snapshot().rows[0].read,false);release();a.deepEqual(await old,{state:'discarded'});a.equal(reads,1);a.deepEqual(await c.unreadCount(),{state:'ready',unread:committed?0:1});a.equal((await c.refresh()).rows[0].read,committed);a.equal(writes,1);
+ }});
