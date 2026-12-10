@@ -94,3 +94,9 @@ for(const committed of [false,true])test('unread reconciliation: explicit refres
  c.connect(f.ta);a.equal(unreadView(await c.refresh()).rows.length,1);a.equal(await c.markVisible(1),'unconfirmed');a.equal(unreadView(c.snapshot()).rows.length,1);a.deepEqual(requests,['GET','POST']);
  const actual=committed?0:1;a.equal(unreadView(await c.refresh()).rows.length,actual);a.deepEqual(await c.unreadCount(),{state:'ready',unread:actual});c.connect(f.tb);a.equal(unreadView(await c.refresh()).rows.length,1);a.deepEqual(requests,['GET','POST','GET','GET','GET']);
 });
+test('notice rollover: skipped notification insert cannot silently commit the new period',async t=>{
+ const f=await rollover(t);f.db.exec('CREATE TRIGGER fixture_skip_notice BEFORE INSERT ON rm_notices BEGIN SELECT RAISE(IGNORE);END');
+ a.throws(()=>f.advance('A',f.old,f.next,12));a.equal(f.row().quota_reset,f.old);a.equal(f.row().quota_used,3);a.deepEqual(f.read(f.ta).items,[]);
+ f.db.exec('DROP TRIGGER fixture_skip_notice');a.equal(f.advance('A',f.old,f.next,12).status,'advanced');a.equal(f.row().quota_reset,f.next);a.equal(f.row().quota_used,0);
+ f.db.exec("UPDATE rm_accounts SET quota_used=1 WHERE id='A'");a.equal(f.advance('A',f.old,f.next,12).status,'unchanged');a.equal(f.row().quota_used,1);a.deepEqual(f.read(f.ta).items,[{id:12,kind:'quota_period_updated',createdMs:10}]);a.deepEqual(f.read(f.tb).items,[]);
+});

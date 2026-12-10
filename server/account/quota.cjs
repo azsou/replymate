@@ -36,7 +36,7 @@ function makeAdvance(db,{now=Date.now}={},withNotice){
    if(typeof subject!=='string'||!subject.length||subject.length>256||!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return {status:'invalid'};
    db.exec('BEGIN IMMEDIATE');try{const ms=now();let status='outside_window';
      if(Number.isSafeInteger(ms)&&ms>=0&&start<=ms&&ms<end)status=change.run(next,subject,expected).changes===1?'advanced':'unchanged';
-     if(status==='advanced'&&notify)notify.run(subject,eventId,ms);
+     if(status==='advanced'&&notify&&notify.run(subject,eventId,ms).changes!==1)throw Error('period notice not inserted');
      db.exec('COMMIT');return {status};
    }catch(e){db.exec('ROLLBACK');throw e;}
  };
