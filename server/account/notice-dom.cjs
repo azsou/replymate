@@ -12,7 +12,7 @@ module.exports=function noticeDOM(host){
   button(nav,'refresh',needsCheck?'刷新核对':'刷新',s.canRefresh,()=>k.refresh());
   if(s.pageAction==='more'||s.pageAction==='retry_more')button(nav,'more',s.pageAction==='more'?'加载更早通知':'重试加载',true,()=>k.page());
   node(frag,'p',s.message).setAttribute('role','status');const list=node(frag,'ul');
-  for(const r of s.rows){const li=node(list,'li');node(li,'span',r.title);const uncertain=needsCheck&&s.feedback.id===r.id;node(li,'span',r.pending?'正在标记':uncertain?'待核对（上次读取：'+r.label+'）':r.label);if(!r.read)button(li,'mark:'+r.id,'标为已读',r.canMarkRead&&!(needsCheck&&s.feedback.id===r.id),()=>k.mark(r.id));}
+  for(const r of s.rows){const li=node(list,'li');node(li,'span',r.title);const uncertain=needsCheck&&s.feedback.id===r.id;const status=r.pending?'正在标记':uncertain?'待核对（上次读取：'+r.label+'）':r.label;node(li,'span',status);if(!r.read)button(li,'mark:'+r.id,'标为已读',r.canMarkRead&&!(needsCheck&&s.feedback.id===r.id),()=>k.mark(r.id)).setAttribute('aria-description',r.title+'，'+status);}
   if(s.feedback)node(frag,'p',s.feedback.message).setAttribute('role','status');host.replaceChildren(frag);
   if(focusKey&&open){const same=buttons.get(focusKey);(same&&!same.disabled?same:buttons.get(s.tab))?.focus({preventScroll:true});}
  };
