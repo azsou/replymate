@@ -62,7 +62,7 @@ jobs:
           (node qa/v16/bulk-favorites.cjs "$RUNNER_TEMP/dev" && node qa/v16/groups.cjs "$RUNNER_TEMP/dev" && node qa/v16/group-manage.cjs "$RUNNER_TEMP/dev" && node qa/v16/group-export.cjs "$RUNNER_TEMP/dev") > "$RUNNER_TEMP/bulk.log" 2>&1 & bulk=$!
           xvfb-run -a node qa/v16/surfaces.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/ui.log" 2>&1 & ui=$!
           node qa/v16/library-overview.cjs "$RUNNER_TEMP/dev" > "$RUNNER_TEMP/overview.log" 2>&1 & overview=$!
-          rc=0; wait "$units" || rc=1; cat "$RUNNER_TEMP/units.log"; grep -Fxq '# pass 217' "$RUNNER_TEMP/units.log" || rc=1; grep -Fxq '# skipped 0' "$RUNNER_TEMP/units.log" || rc=1
+          rc=0; wait "$units" || rc=1; cat "$RUNNER_TEMP/units.log"; grep -Fxq '# pass 218' "$RUNNER_TEMP/units.log" || rc=1; grep -Fxq '# skipped 0' "$RUNNER_TEMP/units.log" || rc=1
           for lane in nav search prefs; do wait "$(cat "$RUNNER_TEMP/$lane.pid")" || rc=1; cat "$RUNNER_TEMP/$lane.log"; grep -Fxq "PASS A1 $lane" "$RUNNER_TEMP/$lane.log" || rc=1; done
           wait "$native" || rc=1; cat "$RUNNER_TEMP/native.log"; grep -Fxq "PASS native popup-to-side-panel; settings opened; tab IDs unchanged" "$RUNNER_TEMP/native.log" || rc=1
           wait "$tone" || rc=1; cat "$RUNNER_TEMP/tone.log"; for m in 自然 赞同 提问 幽默 专业 override-isolated future-readonly; do grep -Fxq "PASS tone $m" "$RUNNER_TEMP/tone.log" || rc=1; done

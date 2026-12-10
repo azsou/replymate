@@ -14,7 +14,7 @@ module.exports=function noticePanel(client){
   const discarded=()=>row?'discarded':{state:'discarded'};
   return Object.freeze({...op,async run(){
    if(revision!==captured)return discarded();
-   if(row&&pending)return 'not_sent';
+   if(pending)return row?'not_sent':discarded();
    const ticket=row?{tab,id:op.id}:null;if(row){pending=ticket;feedback=null;}else{feedback=null;}
    try{const result=await op.run();if(revision!==captured)return discarded();
     if(row&&(result==='confirmed'||result==='unconfirmed'))feedback={...ticket,status:result,message:result==='confirmed'?'已确认标为已读':'未确认标记结果，请刷新核对'};
@@ -22,5 +22,11 @@ module.exports=function noticePanel(client){
    finally{if(ticket&&pending===ticket)pending=null;}
   }});
  }
- return {readFeedback:()=>feedback?{...feedback}:null,pendingRead:()=>pending?{...pending}:null,isClosed:()=>closed,dispose,select,snapshot,refreshAction:()=>closed?null:guard(client.noticeRefreshAction(tab),false),pageAction:()=>closed?null:guard(client.noticePageAction(tab),false),readAction:id=>closed||pending?null:guard(client.noticeReadAction(tab,id),true)};
+ function renderState(){
+  const v=snapshot(),canMark=!pending&&['ready','more_unavailable'].includes(v.state);
+  return {...v,rows:v.rows.map(r=>({...r,pending:pending?.id===r.id,canMarkRead:canMark&&!r.read})),
+   canRefresh:!pending&&!closed&&!!client.noticeRefreshAction(tab),pageAction:pending?null:v.action,
+   feedback:feedback?{...feedback}:null};
+ }
+ return {renderState,readFeedback:()=>feedback?{...feedback}:null,pendingRead:()=>pending?{...pending}:null,isClosed:()=>closed,dispose,select,snapshot,refreshAction:()=>closed||pending?null:guard(client.noticeRefreshAction(tab),false),pageAction:()=>closed||pending?null:guard(client.noticePageAction(tab),false),readAction:id=>closed||pending?null:guard(client.noticeReadAction(tab,id),true)};
 };
