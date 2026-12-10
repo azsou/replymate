@@ -18,3 +18,9 @@ module.exports=function describe(snapshot){
   default:return out('通知暂时无法读取','refresh');
  }
 };
+// Dedicated server-filtered unread page, not the local filter of an all-notices snapshot.
+module.exports.unreadPage=function unreadPage(snapshot){
+ if(snapshot?.state==='empty')return {message:'暂无未读通知',action:'refresh'};
+ if(snapshot?.state==='ready')return {message:'已加载 '+snapshot.rows.length+' 条未读通知'+(snapshot.next===null?'':'，还有更早的未读通知'),action:snapshot.next===null?null:'more'};
+ return module.exports(snapshot);
+};
