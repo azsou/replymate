@@ -22,7 +22,7 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   a.equal(await rows.last().evaluate(el=>el===document.activeElement),true);a.equal(calls.length,2);a.equal(counts.summary(ta).unread,21);
   await page.keyboard.press('Tab');a.equal(await rows.last().getByRole('button').evaluate(el=>el===document.activeElement),true);a.equal(calls.length,2);
   console.log('PASS keyboard paging focuses first appended notice without marking it');
-  await rows.last().getByRole('button',{name:'标为已读'}).click();await wait('已确认标为已读');a.equal(counts.summary(ta).unread,20);a.equal(counts.summary(tb).unread,1);
+  await page.keyboard.press('Enter');await wait('已确认标为已读');a.equal(await rows.last().evaluate(el=>el===document.activeElement),true);a.equal(calls.length,3);console.log('PASS keyboard mark keeps reading position on the confirmed notice');a.equal(counts.summary(ta).unread,20);a.equal(counts.summary(tb).unread,1);
   await click('未读');await click('刷新');await wait('已加载 20 条未读通知');a.equal(await rows.count(),20);
   await page.evaluate(t=>show(t),tb);a.equal(await rows.count(),0);await click('刷新');await wait('额度周期已更新');a.equal(await rows.count(),1);a.equal(await rows.getByRole('button',{name:'标为已读'}).isEnabled(),true);
   clock=20;await click('刷新');await wait('登录已失效，请重新登录');a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);

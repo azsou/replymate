@@ -16,7 +16,7 @@ module.exports=function noticeDOM(host){
   let firstNew=null;const items=new Map();
   for(const r of s.rows){const li=node(list,'li');li.tabIndex=-1;li.dataset.control='row:'+r.id;items.set(li.dataset.control,li);if(!firstNew&&!priorIds.has(r.id))firstNew=li;node(li,'span',r.title);const uncertain=needsCheck&&s.feedback.id===r.id;const status=r.pending?'正在标记':uncertain?'待核对（上次读取：'+r.label+'）':r.label;node(li,'span',status);if(!r.read)button(li,'mark:'+r.id,'标为已读',r.canMarkRead&&!(needsCheck&&s.feedback.id===r.id),()=>k.mark(r.id)).setAttribute('aria-description',r.title+'，'+status);}
   if(s.feedback)node(frag,'p',s.feedback.message).setAttribute('role','status');host.replaceChildren(frag);
-  if(focusKey&&open){const appended=focusKey==='more'&&priorTab===s.tab&&paging&&s.state==='ready'&&firstNew;const same=appended||buttons.get(focusKey)||items.get(focusKey);(same&&!same.disabled?same:buttons.get(s.tab))?.focus({preventScroll:!appended});}
+  if(focusKey&&open){const appended=focusKey==='more'&&priorTab===s.tab&&paging&&s.state==='ready'&&firstNew;const same=appended||buttons.get(focusKey)||items.get(focusKey);(same&&!same.disabled?same:(focusKey.startsWith('mark:')&&items.get('row:'+focusKey.slice(5)))||buttons.get(s.tab))?.focus({preventScroll:!appended});}
   priorIds=new Set(s.rows.map(r=>r.id));priorTab=s.tab;paging=s.state==='loading_more';
  };
 };
