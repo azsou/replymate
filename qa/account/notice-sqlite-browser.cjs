@@ -28,7 +28,7 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await wait('尚未读取通知');a.equal(await rows.count(),0);a.equal(calls.length,6);
   await click('刷新');await wait('已加载 20 条通知');a.equal(await rows.count(),20);
   a.deepEqual(calls.slice(6),[['GET',base,200]]);a.equal(counts.summary(fresh).unread,20);
-  await page.evaluate(()=>{window.beforeMark=client.openNoticePanel().readAction(21);});
+  await page.evaluate(()=>{window.beforeMark=client.openNoticePanel().readAction(21);window.beforeOther=client.openNoticePanel().readAction(20);});
   // Lose the response after SQLite has committed. A read, not a second write, settles the UI.
   loseNextMark=true;await rows.first().getByRole('button',{name:'标为已读'}).click();await wait('未确认标记结果，请刷新核对');
   a.equal(await rows.first().getByRole('button',{name:'标为已读'}).isDisabled(),true);a.equal(counts.summary(fresh).unread,19);
@@ -36,6 +36,9 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   const blocked=await page.evaluate(async()=>{const panel=client.openNoticePanel();return [panel.readAction(21)===null,panel.renderState().rows.find(r=>r.id===21).canMarkRead,await beforeMark.run(),panel.readFeedback()?.status];});
   a.deepEqual(blocked,[true,false,'not_sent','unconfirmed']);a.equal(calls.length,8);
   console.log('PASS unresolved mark cannot be reissued by a saved or fresh panel control');
+  a.equal(await rows.nth(1).getByRole('button',{name:'标为已读'}).isDisabled(),true);
+  a.deepEqual(await page.evaluate(async()=>{const p=client.openNoticePanel();return [p.readAction(20)===null,await beforeOther.run(),p.readFeedback()?.id];}),[true,'not_sent',21]);a.equal(calls.length,8);
+  console.log('PASS another mark cannot displace the unresolved notice or send a second write');
   await click('未读');a.equal(calls.length,8);await click('全部');a.equal(calls.length,8);
   a.equal(await rows.first().getByRole('button',{name:'标为已读'}).isDisabled(),true);
   a.equal(await page.evaluate(()=>client.openNoticePanel().readAction(21)===null),true);
