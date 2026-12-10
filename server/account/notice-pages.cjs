@@ -5,7 +5,8 @@ module.exports=function pages(read,mark){
  let marking=false,generation=0,closed=false,busy=false,view={state:'idle',rows:[],next:null};
  const snapshot=()=>({...view,rows:view.rows.map(r=>({...r}))});
  async function load(append){
-  if(closed||(append&&(busy||marking||view.next===null)))return snapshot();
+  // Keep the pending write and its receipt bound to the current list generation.
+  if(closed||marking||(append&&(busy||view.next===null)))return snapshot();
   const key=++generation,anchor=append?view.next:undefined,prior=append?view.rows:[];
   marking=false;busy=true;if(!append)view={state:'loading',rows:[],next:null};
   let response,temporary=false;try{response=await read(anchor);temporary=response?.status===503;}catch{temporary=true;}
