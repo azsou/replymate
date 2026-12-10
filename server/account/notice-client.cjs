@@ -24,14 +24,14 @@ module.exports=function noticeClient(send){
   bindUnread=()=>unread.connect(async after=>{
    const r=await request('GET',base+'?unread=1'+(after===undefined?'':'&after='+after));
    if(r?.status===200&&Array.isArray(r.body?.items)&&r.body.items.some(item=>item?.read!==false))return {status:502};return r;
-  },mark);bindUnread();
+  },mark,true);bindUnread();
   bindAll=()=>view.connect(after=>request('GET',after===undefined?base:base+'?after='+after),mark);return bindAll();
  }
  async function list(op,target=view){const e=epoch;const result=await target[op]();if(e===epoch&&countRequest&&result.state==='sign_in')disconnect();return e!==epoch&&result.state!=='sign_in'?{state:'discarded',rows:[],next:null}:result;}
  async function markFrom(target,id){
   if(writing)return 'not_sent';writing=true;const e=epoch;
   try{const result=await target.markVisible(id);if(e!==epoch)return 'discarded';
-   if(result==='sign_in')disconnect();else if(result==='confirmed'||result==='unconfirmed'){++sequence;bindUnread?.();if(target===unread)bindAll?.();}
+   if(result==='sign_in')disconnect();else if(result==='confirmed'||result==='unconfirmed'){++sequence;if(target!==unread||result!=='confirmed')bindUnread?.();if(target===unread)bindAll?.();}
    return result;
   }finally{if(epoch===e)writing=false;}
  }

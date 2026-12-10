@@ -1,7 +1,7 @@
 'use strict';
 const present=require('./notice-present.cjs');
 // Bind one reader to one session. The owner must dispose on logout or account change.
-module.exports=function pages(read,mark){
+module.exports=function pages(read,mark,unreadOnly=false){
  let marking=false,generation=0,closed=false,busy=false,view={state:'idle',rows:[],next:null};
  const snapshot=()=>({...view,rows:view.rows.map(r=>({...r}))});
  async function load(append){
@@ -27,6 +27,7 @@ module.exports=function pages(read,mark){
   if(response?.status===401){view={state:'sign_in',rows:[],next:null};return 'sign_in';}
   if(response?.status===404&&response.body?.error==='NOT_FOUND'){view={state:'notice_missing',rows:view.rows,next:null};return 'unconfirmed';}
   if(response?.status!==200||response.body?.version!==1||response.body?.id!==id||response.body?.read!==true)return 'unconfirmed';
+  if(unreadOnly){const rows=view.rows.filter(r=>r.id!==id);view=rows.length?{...view,rows}:view.next===null?{state:'empty',rows:[],next:null}:{state:'idle',rows:[],next:null};return 'confirmed';}
   view={...view,rows:view.rows.map(r=>r.id===id?{...r,read:true,label:'已读'}:r)};return 'confirmed';
  }
  return {snapshot,markVisible,refresh:()=>load(false),more:()=>load(true),dispose(){closed=true;++generation;busy=false;view={state:'closed',rows:[],next:null};}};
