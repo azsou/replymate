@@ -9,7 +9,11 @@ module.exports=function completionDispatch(exchange){
   const invalid={id,digest,accepted:true,finishReason:'invalid'};
   const choices=result.response?.choices;if(!Array.isArray(choices)||choices.length!==1)return invalid;
   const c=choices[0];if(c?.finish_reason!=='stop')return invalid;
-  const content=c.message?.content;let text='';
+  const msg=c.message;
+  if(!msg||(Object.hasOwn(msg,'role')&&msg.role!=='assistant')||
+     (msg.refusal!=null&&msg.refusal!=='')||msg.function_call!=null||
+     (msg.tool_calls!=null&&(!Array.isArray(msg.tool_calls)||msg.tool_calls.length!==0)))return invalid;
+  const content=msg.content;let text='';
   if(typeof content==='string'){if(content.length>24000)return invalid;text=content;}
   else if(Array.isArray(content)&&content.length<=128){for(const part of content){if(part?.type!=='text'||typeof part.text!=='string'||part.text.length>24000-text.length)return invalid;text+=part.text;}}
   else return invalid;
