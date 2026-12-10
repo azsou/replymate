@@ -15,19 +15,19 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
  // In-process only; absent by default. No remote generation route or stored tokens.
  const generation=generationAdapters===null?null:require('./reviewed-generation.cjs').reviewSession(generationAdapters);
  const logout=makeLogout(send);let restore=null, review=null, epoch=0, read=null, sequence=0, consentRequest=null, consentBusy=false;
- const notices=makeNotices(async req=>{const id=epoch;const result=await send(req);if(id===epoch&&result?.status===401)disconnect();return result;});
+ const notices=makeNotices(async req=>{const id=epoch;const result=await send(req);if(id===epoch&&result?.status===401)disconnect('auth_required');return result;});
  let panel=null;
- function closePanel(){panel?.dispose();panel=null;}
+ function closePanel(reason){panel?.dispose(reason);panel=null;}
  function openNoticePanel(){
   if(!logout.connected())return null;
   if(!panel||panel.isClosed())panel=makePanel({noticeCenter,noticePageAction,noticeReadAction,noticeRefreshAction:tab=>noticePageAction(tab,true)});
   return panel;
  }
- function disconnect(){closePanel();generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();logout.disconnect();}
+ function disconnect(reason){closePanel(reason);generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();logout.disconnect();}
  function connect(token){disconnect();if(!logout.connect(token))return false;if(!notices.connect(token)){disconnect();return false;}
   generation?.connect(token);
   const id=epoch;
-  const appearance=async(method,body)=>{const reply=await send({method,url:'/v1/account/sync-appearance',headers:{authorization:'Bearer '+token},...(body===undefined?{}:{body})});if(id===epoch&&reply?.status===401)disconnect();return reply;};
+  const appearance=async(method,body)=>{const reply=await send({method,url:'/v1/account/sync-appearance',headers:{authorization:'Bearer '+token},...(body===undefined?{}:{body})});if(id===epoch&&reply?.status===401)disconnect('auth_required');return reply;};
   if(local)restore=makeRestore({readRemote:()=>appearance('GET'),readLocal:()=>local.readLocal(),replaceIfCurrent:(old,next)=>local.replaceIfCurrent(old,next)});
   review=makeReview({read:()=>appearance('GET'),save:body=>appearance('PUT',body)});
   consentRequest=method=>send({method,url:'/v1/account/sync-consent',headers:{authorization:'Bearer '+token}});
@@ -38,7 +38,7 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   const id=epoch, serial=++sequence;let response;
   try{response=await read();}catch{}
   if(id!==epoch)return {status:'discarded'};
-  if(response?.status===401){disconnect();return {status:'sign_in'};}
+  if(response?.status===401){disconnect('auth_required');return {status:'sign_in'};}
   if(serial!==sequence)return {status:'discarded'};
   const b=response?.body, q=b?.quota, c=b?.capabilities, ac=b?.account;
   const count=n=>Number.isSafeInteger(n)&&n>=0;
@@ -59,7 +59,7 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   consentBusy=true;const id=epoch;let res;
   try{res=await consentRequest(method);}catch{}finally{if(id===epoch)consentBusy=false;}
   if(id!==epoch)return {status:'discarded'};
-  if(res?.status===401){disconnect();return {status:'sign_in'};}
+  if(res?.status===401){disconnect('auth_required');return {status:'sign_in'};}
   if(res?.status===403&&res.body?.error==='SYNC_INELIGIBLE')return {status:'ineligible'};
   const enabled=res?.body?.enabled;
   if(res?.status===200&&res.body?.version===1&&typeof enabled==='boolean'&&(method==='GET'||enabled===(method==='PUT')))return {status:'ready',enabled};
@@ -129,5 +129,5 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
    return tab==='unread'?notices.markUnreadVisible(id):notices.markVisible(id);
   }});
  }
- return {noticeRefreshAction:tab=>noticePageAction(tab,true),openNoticePanel,noticeReadAction,noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
+ return {noticeRefreshAction:tab=>noticePageAction(tab,true),openNoticePanel,noticeReadAction,noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect:()=>disconnect(),logout:signOut,connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
 };

@@ -1,12 +1,12 @@
 'use strict';
 // UI-independent controller. Selecting a tab only reads the existing local snapshot.
 module.exports=function noticePanel(client){
- let tab='all',revision=0,closed=false,pending=null,feedback=null;
+ let tab='all',revision=0,closed=false,closedMessage='收件箱已关闭',pending=null,feedback=null;
  const observers=new Set();
  function subscribe(fn){if(typeof fn!=='function')throw TypeError('observer required');if(!closed)observers.add(fn);return ()=>observers.delete(fn);}
  function publish(){for(const fn of [...observers])if(observers.has(fn)){try{fn(renderState());}catch{/* Observer failure must not alter the operation. */}}}
- function dispose(){if(!closed){closed=true;revision++;pending=null;feedback=null;client=null;publish();observers.clear();}}
- const snapshot=()=>closed?{tab,state:'closed',rows:[],next:null,message:'收件箱已关闭',action:null}:client.noticeCenter(tab);
+ function dispose(reason){if(!closed){if(reason==='auth_required')closedMessage='登录已失效，请重新登录';closed=true;revision++;pending=null;feedback=null;client=null;publish();observers.clear();}}
+ const snapshot=()=>closed?{tab,state:'closed',rows:[],next:null,message:closedMessage,action:null}:client.noticeCenter(tab);
  function select(next){
   if(next!=='all'&&next!=='unread')throw TypeError('expected all or unread');
   if(closed)return snapshot();

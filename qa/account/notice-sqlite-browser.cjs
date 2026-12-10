@@ -22,8 +22,15 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await rows.last().getByRole('button',{name:'标为已读'}).click();await wait('已确认标为已读');a.equal(counts.summary(ta).unread,20);a.equal(counts.summary(tb).unread,1);
   await click('未读');await click('刷新');await wait('已加载 20 条未读通知');a.equal(await rows.count(),20);
   await page.evaluate(t=>show(t),tb);a.equal(await rows.count(),0);await click('刷新');await wait('额度周期已更新');a.equal(await rows.count(),1);a.equal(await rows.getByRole('button',{name:'标为已读'}).isEnabled(),true);
-  clock=20;await click('刷新');await wait('收件箱已关闭');a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);
+  clock=20;await click('刷新');await wait('登录已失效，请重新登录');a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);
   const base='/v1/account/notices';a.deepEqual(calls,[['GET',base,200],['GET',base+'?after=2',200],['POST',base+'/1/read',200],['GET',base+'?unread=1',200],['GET',base,200],['GET',base,401]]);
+  const fresh=(await sessions.issue(proofA)).token;await page.evaluate(t=>show(t),fresh);
+  await wait('尚未读取通知');a.equal(await rows.count(),0);a.equal(calls.length,6);
+  await click('刷新');await wait('已加载 20 条通知');a.equal(await rows.count(),20);
+  a.deepEqual(calls.slice(6),[['GET',base,200]]);a.equal(counts.summary(fresh).unread,20);
+  await page.evaluate(()=>client.openNoticePanel().dispose());await wait('收件箱已关闭');
+  a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,7);
+  console.log('PASS explicit reauthentication restores only on refresh; manual close is not expiry');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
