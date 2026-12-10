@@ -108,5 +108,15 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
    return noticeCenter(tab);
   }});
  }
- return {noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
+ function noticeReadAction(tab,id){
+  const visible=()=>{const v=noticeCenter(tab);return ['ready','more_unavailable'].includes(v.state)?v.rows.find(r=>r.id===id&&!r.read):null;};
+  const row=visible(),session=epoch;if(!row)return null;
+  let used=false;
+  return Object.freeze({tab,id,action:'mark_read',async run(){
+   if(used||session!==epoch)return 'discarded';used=true;
+   const current=visible();if(!current||current.createdMs!==row.createdMs||current.title!==row.title)return 'discarded';
+   return tab==='unread'?notices.markUnreadVisible(id):notices.markVisible(id);
+  }});
+ }
+ return {noticeReadAction,noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect,logout:signOut,connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
 };
