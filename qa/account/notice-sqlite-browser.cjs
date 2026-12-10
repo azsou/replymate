@@ -11,7 +11,7 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   const service=account('notice-service')(db,{now}),counts=account('notice-read-state').create(db,{now}),put=db.prepare('INSERT INTO rm_notices VALUES(?,?,?,?)');
   for(let n=1;n<=21;n++)put.run('A',n,'account_updated',n);put.run('B',1,'quota_period_updated',1);
   browser=await chromium.launch({channel:'chromium',headless:true});const page=await browser.newPage({offline:true});await page.setContent('<main></main>');
-  let loseNextMark=false,refuseNext=null;const calls=[];await page.exposeFunction('fixtureTransport',req=>{const refused=refuseNext===req.method;if(refused)refuseNext=null;const r=refused?{status:503}:service(req);calls.push([req.method,req.url,r.status]);if(loseNextMark&&req.method==='POST'){loseNextMark=false;throw Error('fixture lost receipt');}return r;});
+  let holdLoss=false,signalLoss,releaseLoss;const lostStarted=new Promise(r=>signalLoss=r);let loseNextMark=false,refuseNext=null;const calls=[];await page.exposeFunction('fixtureTransport',async req=>{const refused=refuseNext===req.method;if(refused)refuseNext=null;const r=refused?{status:503}:service(req);calls.push([req.method,req.url,r.status]);if(loseNextMark&&req.method==='POST'){loseNextMark=false;if(holdLoss){holdLoss=false;signalLoss();await new Promise(r=>releaseLoss=r);}throw Error('fixture lost receipt');}return r;});
   // Actual client modules; only the local transport and identity verifier are injected.
   for(const n of ['quota','sync-appearance','sync-appearance-review','sync-appearance-restore','logout-client','notice-present','notice-pages','notice-session-view','notice-client','notice-view-status','notice-panel','notice-binding','notice-dom','notice-host','session-client']){
    const src=fs.readFileSync(require.resolve('../../server/account/'+n+'.cjs'),'utf8');await page.addScriptTag({content:`(()=>{const m=window.modules??={};const module={exports:{}};const require=k=>{if(!Object.hasOwn(m,k))throw Error('unavailable module '+k);return m[k];};${src}\nm[${JSON.stringify('./'+n+'.cjs')}]=module.exports;})();`});
@@ -59,7 +59,11 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await mark.click();await wait('已确认标为已读');a.equal(counts.summary(fresh).unread,18);a.deepEqual(calls.slice(12),[['POST',base+'/20/read',200]]);
   console.log('PASS unsuccessful mark and failed readback keep warning until explicit successful recheck');
   // A new arrival moves the affected row from the end of page one onto page two.
-  loseNextMark=true;await rows.last().getByRole('button',{name:'标为已读'}).click();await wait('未确认标记结果，请刷新核对');
+  loseNextMark=true;holdLoss=true;await rows.last().getByRole('button',{name:'标为已读'}).click();await wait('正在标记');await lostStarted;
+  await click('未读');a.equal(calls.length,14);releaseLoss();await page.waitForFunction(()=>client.openNoticePanel().pendingRead()===null);
+  a.equal(await page.getByText('未确认标记结果，请刷新核对',{exact:true}).count(),1);
+  await click('全部');await wait('未确认标记结果，请刷新核对');a.equal(calls.length,14);
+  console.log('PASS lost in-flight mark survives tab change without an automatic request');
   put.run('A',22,'account_updated',22);await click('刷新核对');await wait('已加载 20 条通知');
   a.equal(await page.getByText('本页未找到这条通知，可加载更早通知继续核对',{exact:true}).count(),1);
   a.deepEqual(calls.slice(13),[['POST',base+'/2/read',200],['GET',base,200]]);
