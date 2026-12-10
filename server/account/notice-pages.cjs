@@ -13,7 +13,7 @@ module.exports=function pages(read,mark){
   if(closed||generation!==key)return snapshot();busy=false;
   if(append&&temporary){view={state:'more_unavailable',rows:prior,next:anchor};return snapshot();}
   if(append&&['ready','empty'].includes(page.state)){
-   const seen=new Set(prior.map(r=>r.id));view=page.rows.some(r=>seen.has(r.id))?{state:'unavailable',rows:[],next:null}:{state:'ready',rows:prior.concat(page.rows),next:page.next};
+   const seen=new Set(prior.map(r=>r.id));view=(page.rows.some(r=>seen.has(r.id))||(page.rows.length&&!present.older(page.rows[0],prior.at(-1))))?{state:'unavailable',rows:[],next:null}:{state:'ready',rows:prior.concat(page.rows),next:page.next};
   }else view=page;
   return snapshot();
  }

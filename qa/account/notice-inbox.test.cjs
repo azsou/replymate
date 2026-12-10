@@ -112,3 +112,9 @@ test('record: acknowledge only exact stored event; roll back skipped, removed or
  for(const clause of ['BEFORE INSERT ON rm_notices BEGIN SELECT RAISE(IGNORE);END','AFTER INSERT ON rm_notices BEGIN DELETE FROM rm_notices WHERE account_id=NEW.account_id AND id=NEW.id;END',"AFTER INSERT ON rm_notices BEGIN UPDATE rm_notices SET kind='account_updated',created_ms=0 WHERE account_id=NEW.account_id AND id=NEW.id;END"]){f.db.exec('CREATE TRIGGER fixture_record '+clause);a.throws(write);a.deepEqual(f.read(f.ta).items,[]);a.deepEqual(f.read(f.tb).items,[{id:7,kind:'account_updated',createdMs:3}]);f.db.exec('DROP TRIGGER fixture_record');}
  a.equal(write().status,'recorded');a.equal(write().status,'already_recorded');a.equal(record('A',7,'account_updated',9).status,'conflict');a.deepEqual(f.read(f.ta).items,[{id:7,kind:'quota_period_updated',createdMs:9}]);
 });
+test('notice ordering: reject newer rows in older pages, including misplaced timestamp ties',async()=>{
+ const row=(id,createdMs)=>({id,createdMs,kind:'account_updated',read:false}),reply=(items,hasMore=false)=>({status:200,body:{version:1,items,hasMore}}),bad={state:'unavailable',rows:[],next:null};
+ for(const items of [[row(1,10),row(2,11)],[row(1,10),row(2,10)]])a.deepEqual(present(reply(items)),bad);
+ const first=reply(Array.from({length:20},(_,i)=>row(30-i,10)),true);
+ for(const next of [row(90,11),row(90,10),row(10,10),row(90,9)]){const calls=[],p=pages(after=>{calls.push(after);return after===undefined?first:reply([next]);});a.equal((await p.refresh()).next,11);const r=await p.more();if(next.createdMs<10||next.id<11){a.equal(r.state,'ready');a.equal(r.rows.length,21);a.equal(r.rows.at(-1).id,next.id);}else a.deepEqual(r,bad);a.deepEqual(calls,[undefined,11]);}
+});
