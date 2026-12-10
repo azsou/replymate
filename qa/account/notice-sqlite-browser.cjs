@@ -32,7 +32,7 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   // Lose the response after SQLite has committed. A read, not a second write, settles the UI.
   loseNextMark=true;await rows.first().getByRole('button',{name:'标为已读'}).click();await wait('未确认标记结果，请刷新核对');
   a.equal(await rows.first().getByRole('button',{name:'标为已读'}).isDisabled(),true);a.equal(counts.summary(fresh).unread,19);
-  a.equal(await rows.first().getByText('未读',{exact:true}).count(),1);a.equal(calls.length,8);
+  a.equal(await rows.first().getByText('待核对（上次读取：未读）',{exact:true}).count(),1);a.equal(await rows.first().getByText('未读',{exact:true}).count(),0);a.equal(await rows.nth(1).getByText('未读',{exact:true}).count(),1);a.equal(calls.length,8);
   const blocked=await page.evaluate(async()=>{const panel=client.openNoticePanel();return [panel.readAction(21)===null,panel.renderState().rows.find(r=>r.id===21).canMarkRead,await beforeMark.run(),panel.readFeedback()?.status];});
   a.deepEqual(blocked,[true,false,'not_sent','unconfirmed']);a.equal(calls.length,8);
   console.log('PASS unresolved mark cannot be reissued by a saved or fresh panel control');
@@ -51,12 +51,13 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   const row=rows.nth(1),mark=row.getByRole('button',{name:'标为已读'});
   refuseNext='POST';await mark.click();await wait('未确认标记结果，请刷新核对');a.equal(counts.summary(fresh).unread,19);
   refuseNext='GET';await click('刷新核对');await wait('刷新失败，暂时显示上次读取的通知');
-  a.equal(await page.getByText('未确认标记结果，请刷新核对',{exact:true}).count(),1);a.equal(await mark.isDisabled(),true);
+  a.equal(await page.getByText('未确认标记结果，请刷新核对',{exact:true}).count(),1);a.equal(await mark.isDisabled(),true);a.equal(await row.getByText('待核对（上次读取：未读）',{exact:true}).count(),1);
   a.equal(await page.getByRole('button',{name:'刷新核对',exact:true}).isEnabled(),true);
   await click('刷新核对');await wait('已加载 20 条通知');a.equal(await page.getByText('未确认标记结果，请刷新核对',{exact:true}).count(),0);
   a.equal(await row.getByText('未读',{exact:true}).count(),1);a.equal(await mark.isEnabled(),true);a.equal(counts.summary(fresh).unread,19);
   a.deepEqual(calls.slice(9),[['POST',base+'/20/read',503],['GET',base,503],['GET',base,200]]);
   await mark.click();await wait('已确认标为已读');a.equal(counts.summary(fresh).unread,18);a.deepEqual(calls.slice(12),[['POST',base+'/20/read',200]]);
+  a.equal(await rows.getByText('待核对（上次读取：未读）',{exact:true}).count(),0);console.log('PASS uncertain row labels last known state until authoritative readback');
   console.log('PASS unsuccessful mark and failed readback keep warning until explicit successful recheck');
   // A new arrival moves the affected row from the end of page one onto page two.
   loseNextMark=true;holdLoss=true;await rows.last().getByRole('button',{name:'标为已读'}).click();await wait('正在标记');await lostStarted;
