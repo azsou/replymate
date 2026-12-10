@@ -330,7 +330,9 @@ overlay('workspace.js',"'查看全部通知（'+all.length+'）'","'查看全部
 overlay('workspace.js',"if(!s){el('p','无法读取通知状态；未覆盖原数据。',host);return;}","if(!s){undo=null;el('p','无法读取通知状态；未覆盖原数据。',host);btn('notice-retry-local','重新读取本机通知',()=>{msg.textContent='';draw();(document.getElementById('notice-retry-local')||sel).focus();},host);return;}")
 overlay('workspace.js','function refreshHome(){const s=rmNoteState();preview.replaceChildren();',"const retry=btn('notice-home-retry','重新读取本机通知',()=>refreshHome(),box);function refreshHome(){const s=rmNoteState();const returnFocus=!!s&&document.activeElement===retry;retry.hidden=!!s;if(returnFocus)title.focus();preview.replaceChildren();")
 overlay('reply-core.js','let v=c.message?.content;',"const msg=c.message;if(!msg||(Object.hasOwn(msg,'role')&&msg.role!=='assistant')||(msg.refusal!=null&&msg.refusal!=='')||msg.function_call!=null||(msg.tool_calls!=null&&(!Array.isArray(msg.tool_calls)||msg.tool_calls.length)))err('NO_COMPLETE_ANSWER');let v=msg.content;")
+overlay('reply-core.js','let c=j?.choices?.[0];',"if(!Array.isArray(j?.choices)||j.choices.length!==1)err('NO_COMPLETE_ANSWER');let c=j.choices[0];")
+overlay('reply-core.js',"let t=typeof v==='string'?v:Array.isArray(v)?v.filter(x=>x?.type==='text'&&typeof x.text==='string').map(x=>x.text).join(''):'';","let t='';if(typeof v==='string')t=v;else if(Array.isArray(v)){if(v.length>128)err('FORMAT');for(const part of v){if(part?.type!=='text'||typeof part.text!=='string'||part.text.length>24000-t.length)err('FORMAT');t+=part.text;}}")
 with zipfile.ZipFile(sys.argv[1],'w') as z:
  for n,b in sorted(f.items()):z.writestr(zipfile.ZipInfo(n,(2026,1,1,0,0,0)),b,compress_type=zipfile.ZIP_DEFLATED)
 h=hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest();print(h)
-assert h=='732cd97638ba02be4dcc967d7ded9e26c7aef9cdbcd7a20e407ce2d85d4550f6'
+assert h=='49292c4ff798bf4e897dc61127a2d9021dd20f9d15ccb0c00790d0c44756f1b2'
