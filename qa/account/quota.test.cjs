@@ -26,3 +26,10 @@ test('quota calendar: state, debit and maintenance agree on strict UTC boundarie
  for(end of ['2030-02-30T00:00:00Z','2030-01-02','2030-01-02T00:00:00','2030-01-02T00:00:00+00:00']){f.db.prepare("UPDATE rm_accounts SET quota_reset=? WHERE id='A'").run(end);a.equal((await run(req)).status,503);a.equal(f.run('A','test',digest).status,'period_unavailable');a.deepEqual(f.snap(),[0,0]);}
  for(end of ['2032-02-29T00:00:00Z','2032-02-29T00:00:00.123Z']){a.equal((await run(req)).body.quota.remaining,1);f.db.prepare("UPDATE rm_accounts SET quota_reset=? WHERE id='A'").run(end);const use=q.create(f.db,{now:()=>Date.parse(end)});a.equal(use('A','test',digest).status,'period_unavailable');}a.equal(f.run('A','test',digest).status,'counted');a.deepEqual(f.snap(),[1,1]);
 });
+test('quota dispatch: an unrecorded ledger insert rolls back usage and cannot start generation',async t=>{
+ const f=await sessions(t),inspect=q.inspectForSession(f.db,{now:()=>101});let calls=0;
+ const submit=require('../../server/account/generation-gate.cjs')({consume:f.use,dispatch:async m=>{calls++;return {...m,accepted:true};}});
+ f.db.exec("CREATE TRIGGER fixture_skip_event BEFORE INSERT ON rm_quota_events BEGIN SELECT RAISE(IGNORE);END");
+ a.deepEqual(await submit(f.token,'reviewed',digest),{status:'unavailable'});a.deepEqual(f.snap(),[0,0]);a.equal(calls,0);a.deepEqual(inspect(f.token,'reviewed',digest),{status:'not_recorded'});
+ f.db.exec('DROP TRIGGER fixture_skip_event');a.deepEqual(await submit(f.token,'reviewed',digest),{status:'accepted'});a.deepEqual(await submit(f.token,'reviewed',digest),{status:'already_accounted'});a.deepEqual(f.snap(),[1,1]);a.equal(calls,1);
+});

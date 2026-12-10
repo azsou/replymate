@@ -15,7 +15,7 @@ function factory(db,now,sessionBound){
  db.exec('BEGIN IMMEDIATE');try{const finish=status=>{db.exec('COMMIT');return {status};};const ms=now();if(!Number.isSafeInteger(ms)||ms<0)return finish('period_unavailable');
  if(sessionBound){if(subject.length!==68||!/^rm1_[a-f0-9]{64}$/.test(subject))return finish('denied');subject=lookup.get(require('node:crypto').createHash('sha256').update(subject).digest('hex'),ms)?.account_id;if(!subject)return finish('denied');}
  const r=account.get(subject);if(!r||r.status!=='active'||r.can_generate!==1)return finish('denied');const e=get.get(subject,id);if(e)return finish(e.request_sha===digest?'already_counted':'conflict');
- const end=utcBoundary(r.quota_reset);if(!Number.isSafeInteger(ms)||!Number.isFinite(end)||ms>=end||![r.quota_limit,r.quota_used].every(n=>Number.isSafeInteger(n)&&n>=0))return finish('period_unavailable');if(!charge.run(subject).changes)return finish('exhausted');log.run(subject,id,digest,r.quota_reset);return finish('counted');
+ const end=utcBoundary(r.quota_reset);if(!Number.isSafeInteger(ms)||!Number.isFinite(end)||ms>=end||![r.quota_limit,r.quota_used].every(n=>Number.isSafeInteger(n)&&n>=0))return finish('period_unavailable');if(!charge.run(subject).changes)return finish('exhausted');if(log.run(subject,id,digest,r.quota_reset).changes!==1)throw Error('quota event not inserted');return finish('counted');
  }catch(err){db.exec('ROLLBACK');throw err;}};
 }
 function create(db,{now=Date.now}={}){return factory(db,now,false);}
