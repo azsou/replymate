@@ -1,0 +1,18 @@
+'use strict';
+const gate=require('./generation-gate.cjs'),{createHash}=require('node:crypto');
+// Internal text-only adapter. Trusted upstream owns the post binding and user confirmation.
+// Copy strings, not a live request object. No endpoint, credentials, logging or provider client.
+const models=new Map([['atria','Atria-Dawn'],['agnes','agnes-3.0-flash']]);
+const exact=(o,ks)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
+module.exports=function reviewedGeneration({consume,dispatch}){
+ if(typeof consume!=='function'||typeof dispatch!=='function')throw TypeError('generation adapters required');
+ return async function submit(token,id,input){
+  if(!exact(input,['postId','provider','body']))return {status:'invalid'};
+  const {postId,provider,body}=input;
+  if(typeof postId!=='string'||!/^[1-9][0-9]{0,19}$/.test(postId)||!models.has(provider)||typeof body!=='string'||body.length>65536||Buffer.byteLength(body)>65536)return {status:'invalid'};
+  let b;try{b=JSON.parse(body);}catch{return {status:'invalid'};}
+  if(!exact(b,['model','stream','max_tokens','messages'])||b.model!==models.get(provider)||b.stream!==false||b.max_tokens!==2048||!Array.isArray(b.messages)||b.messages.length!==2||!b.messages.every((m,i)=>exact(m,['role','content'])&&m.role===(i?'user':'system')&&typeof m.content==='string'&&m.content.trim().length>0))return {status:'invalid'};
+  const digest=createHash('sha256').update(JSON.stringify(['replymate:x:text:v1',postId,provider,body])).digest('hex');
+  return gate({consume,dispatch:meta=>dispatch(Object.freeze({...meta,provider,body}))})(token,id,digest);
+ };
+};
