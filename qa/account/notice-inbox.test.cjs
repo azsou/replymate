@@ -100,3 +100,10 @@ test('notice rollover: skipped notification insert cannot silently commit the ne
  f.db.exec('DROP TRIGGER fixture_skip_notice');a.equal(f.advance('A',f.old,f.next,12).status,'advanced');a.equal(f.row().quota_reset,f.next);a.equal(f.row().quota_used,0);
  f.db.exec("UPDATE rm_accounts SET quota_used=1 WHERE id='A'");a.equal(f.advance('A',f.old,f.next,12).status,'unchanged');a.equal(f.row().quota_used,1);a.deepEqual(f.read(f.ta).items,[{id:12,kind:'quota_period_updated',createdMs:10}]);a.deepEqual(f.read(f.tb).items,[]);
 });
+test('notice receipt: confirm read only if this account has a persisted marker',async t=>{
+ const f=await readState(t),h=noticeService(f.db,{now:()=>10});for(const who of ['A','B'])f.put.run(who,7,'quota_period_updated',9);
+ const mark=()=>h(actionReq(f.ta,'7/read','POST')),count=token=>h(actionReq(token,'unread-count','GET')).body.unread;
+ for(const clause of ['BEFORE INSERT ON rm_notice_reads BEGIN SELECT RAISE(IGNORE);END','AFTER INSERT ON rm_notice_reads BEGIN DELETE FROM rm_notice_reads WHERE account_id=NEW.account_id AND id=NEW.id;END']){
+ f.db.exec('CREATE TRIGGER fixture_missing_marker '+clause);const r=mark();a.equal(r.status,503);a.deepEqual(r.body,{error:'NOTICES_UNAVAILABLE'});a.equal(count(f.ta),1);a.equal(h(request(f.ta)).body.items[0].read,false);f.db.exec('DROP TRIGGER fixture_missing_marker');}
+ a.equal(mark().status,200);a.equal(mark().status,200);a.equal(count(f.ta),0);a.equal(count(f.tb),1);a.equal(h(request(f.ta)).body.items[0].read,true);a.equal(f.db.prepare('SELECT COUNT(*) n FROM rm_notice_reads').get().n,1);
+});
