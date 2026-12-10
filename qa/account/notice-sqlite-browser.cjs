@@ -96,6 +96,13 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await page.evaluate(()=>client.openNoticePanel().dispose());await wait('收件箱已关闭');
   a.equal(await rows.count(),0);a.equal(await page.locator('button:enabled').count(),0);a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,24);
   console.log('PASS explicit reauthentication restores only on refresh; manual close is not expiry');
+  const tokenB=(await sessions.issue(proofB)).token;for(let id=2;id<=4;id++)put.run('B',id,'account_updated',id);
+  await page.evaluate(t=>show(t),tokenB);await click('未读');await click('刷新');await wait('已加载 4 条未读通知');
+  const offset=calls.length;for(const [id,target,remaining] of [[3,'row:2',3],[1,'row:2',2],[2,'row:4',1],[4,'unread',0]]){
+   const control=page.locator('[data-control="mark:'+id+'"]');await control.focus();await page.keyboard.press('Enter');await control.waitFor({state:'detached'});
+   a.equal(await page.evaluate(()=>document.activeElement.dataset.control),target);a.equal(await rows.count(),remaining);a.equal(counts.summary(tokenB).unread,remaining);
+  }
+  a.deepEqual(calls.slice(offset),[3,1,2,4].map(id=>['POST',base+'/'+id+'/read',200]));console.log('PASS unread keyboard mark focuses next row, previous row, or unread tab when empty');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
