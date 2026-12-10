@@ -10,7 +10,7 @@ module.exports=function noticePanel(client){
  function select(next){
   if(next!=='all'&&next!=='unread')throw TypeError('expected all or unread');
   if(closed)return snapshot();
-  if(next!==tab){const carry=tab==='unread'&&next==='all'&&feedback?.checkAll===true;tab=next;revision++;feedback=carry?{tab,id:feedback.id,status:'unconfirmed',message:'已切到全部通知，请刷新核对原通知'}:null;publish();}return snapshot();
+  if(next!==tab){const carry=tab==='unread'&&next==='all'&&feedback?.checkAll===true;tab=next;revision++;feedback=feedback?.status==='unconfirmed'?{tab,id:feedback.id,status:'unconfirmed',message:carry?'已切到全部通知，请刷新核对原通知':'未确认标记结果，请刷新核对'}:null;publish();}return snapshot();
  }
  const needsCheck=id=>feedback?.status==='unconfirmed'&&feedback.id===id;
  function guard(op,row){
