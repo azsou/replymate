@@ -103,6 +103,13 @@ const account=n=>require('../../server/account/'+n+'.cjs');
    a.equal(await page.evaluate(()=>document.activeElement.dataset.control),target);a.equal(await rows.count(),remaining);a.equal(counts.summary(tokenB).unread,remaining);
   }
   a.deepEqual(calls.slice(offset),[3,1,2,4].map(id=>['POST',base+'/'+id+'/read',200]));console.log('PASS unread keyboard mark focuses next row, previous row, or unread tab when empty');
+  for(let id=5;id<=25;id++)put.run('B',id,'account_updated',id);
+  await click('刷新');await wait('已加载 20 条未读通知，还有更早的未读通知');const startDrain=calls.length;
+  for(let id=25;id>=6;id--){const mark=page.locator('[data-control="mark:'+id+'"]');await mark.focus();await page.keyboard.press('Enter');await mark.waitFor({state:'detached'});}
+  a.equal(await rows.count(),0);a.equal(counts.summary(tokenB).unread,1);a.deepEqual(calls.slice(startDrain),Array.from({length:20},(_,i)=>['POST',base+'/'+(25-i)+'/read',200]));
+  a.equal(await page.evaluate(()=>document.activeElement.dataset.control),'more');await page.keyboard.press('Enter');await wait('已加载 1 条未读通知');
+  a.equal(await page.evaluate(()=>document.activeElement.dataset.control),'row:5');a.deepEqual(calls.slice(startDrain+20),[['GET',base+'?unread=1&after=6',200]]);a.equal(counts.summary(tokenB).unread,1);
+  console.log('PASS draining visible unread notices focuses pagination without fetching until Enter');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

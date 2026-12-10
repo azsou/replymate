@@ -19,7 +19,7 @@ module.exports=function noticeDOM(host){
   if(focusKey&&open){const appended=focusKey==='more'&&priorTab===s.tab&&paging&&s.state==='ready'&&firstNew;const rowKey=focusKey.replace(/^mark:/,'row:');let neighbor=null;
    if(priorTab==='unread'&&s.tab==='unread'&&rowKey.startsWith('row:')&&!items.has(rowKey)){
     const before=Array.from(priorIds,id=>'row:'+id),i=before.indexOf(rowKey);
-    if(i!==-1){const key=before.slice(i+1).find(x=>items.has(x))||before.slice(0,i).reverse().find(x=>items.has(x));neighbor=items.get(key);}
+    if(i!==-1){const key=before.slice(i+1).find(x=>items.has(x))||before.slice(0,i).reverse().find(x=>items.has(x));neighbor=items.get(key)||(!items.size&&s.pageAction==='more'?buttons.get('more'):null);}
    }
    const same=appended||buttons.get(focusKey)||items.get(focusKey)||neighbor;(same&&!same.disabled?same:(focusKey.startsWith('mark:')&&items.get('row:'+focusKey.slice(5)))||buttons.get(s.tab))?.focus({preventScroll:!appended});}
   priorIds=new Set(s.rows.map(r=>r.id));priorTab=s.tab;paging=s.state==='loading_more';
