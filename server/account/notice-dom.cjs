@@ -1,0 +1,18 @@
+'use strict';
+// Synchronous DOM renderer for one provided host. No remote transport or global mount.
+module.exports=function noticeDOM(host){
+ const doc=host.ownerDocument;
+ return function render(s,k){
+  const frag=doc.createDocumentFragment(),node=(parent,tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;parent.append(e);return e;};
+  const focusKey=host.contains(doc.activeElement)?doc.activeElement.dataset?.control:null;
+  const buttons=new Map();function button(parent,key,label,enabled,click){const e=node(parent,'button',label);e.type='button';e.dataset.control=key;e.disabled=!enabled;e.onclick=click;buttons.set(key,e);return e;}
+  const open=s.state!=='closed'&&s.state!=='sign_in';const nav=node(frag,'div');
+  for(const [tab,label] of [['all','全部'],['unread','未读']])button(nav,tab,label,open,()=>k.select(tab)).setAttribute('aria-pressed',String(s.tab===tab));
+  button(nav,'refresh','刷新',s.canRefresh,()=>k.refresh());
+  if(s.pageAction==='more'||s.pageAction==='retry_more')button(nav,'more',s.pageAction==='more'?'加载更早通知':'重试加载',true,()=>k.page());
+  node(frag,'p',s.message).setAttribute('role','status');const list=node(frag,'ul');
+  for(const r of s.rows){const li=node(list,'li');node(li,'span',r.title);node(li,'span',r.pending?'正在标记':r.label);if(!r.read)button(li,'mark:'+r.id,'标为已读',r.canMarkRead,()=>k.mark(r.id));}
+  if(s.feedback)node(frag,'p',s.feedback.message).setAttribute('role','status');host.replaceChildren(frag);
+  if(focusKey&&open){const same=buttons.get(focusKey);(same&&!same.disabled?same:buttons.get(s.tab))?.focus({preventScroll:true});}
+ };
+};
