@@ -2,12 +2,15 @@
 // UI-independent controller. Selecting a tab only reads the existing local snapshot.
 module.exports=function noticePanel(client){
  let tab='all',revision=0,closed=false,pending=null,feedback=null;
- function dispose(){if(!closed){closed=true;revision++;pending=null;feedback=null;client=null;}}
+ const observers=new Set();
+ function subscribe(fn){if(typeof fn!=='function')throw TypeError('observer required');if(!closed)observers.add(fn);return ()=>observers.delete(fn);}
+ function publish(){for(const fn of [...observers])if(observers.has(fn)){try{fn(renderState());}catch{/* Observer failure must not alter the operation. */}}}
+ function dispose(){if(!closed){closed=true;revision++;pending=null;feedback=null;client=null;publish();observers.clear();}}
  const snapshot=()=>closed?{tab,state:'closed',rows:[],next:null,message:'收件箱已关闭',action:null}:client.noticeCenter(tab);
  function select(next){
   if(next!=='all'&&next!=='unread')throw TypeError('expected all or unread');
   if(closed)return snapshot();
-  if(next!==tab){tab=next;revision++;feedback=null;}return snapshot();
+  if(next!==tab){tab=next;revision++;feedback=null;publish();}return snapshot();
  }
  function guard(op,row){
   if(!op)return null;const captured=revision;
@@ -16,10 +19,10 @@ module.exports=function noticePanel(client){
    if(revision!==captured)return discarded();
    if(pending)return row?'not_sent':discarded();
    const ticket=row?{tab,id:op.id}:null;if(row){pending=ticket;feedback=null;}else{feedback=null;}
-   try{const result=await op.run();if(revision!==captured)return discarded();
+   try{const work=op.run();publish();const result=await work;if(revision!==captured)return discarded();
     if(row&&(result==='confirmed'||result==='unconfirmed'))feedback={...ticket,status:result,message:result==='confirmed'?'已确认标为已读':'未确认标记结果，请刷新核对'};
     return result;}
-   finally{if(ticket&&pending===ticket)pending=null;}
+   finally{if(ticket&&pending===ticket)pending=null;if(!closed&&(ticket||revision===captured))publish();}
   }});
  }
  function renderState(){
@@ -28,5 +31,5 @@ module.exports=function noticePanel(client){
    canRefresh:!pending&&!closed&&!!client.noticeRefreshAction(tab),pageAction:pending?null:v.action,
    feedback:feedback?{...feedback}:null};
  }
- return {renderState,readFeedback:()=>feedback?{...feedback}:null,pendingRead:()=>pending?{...pending}:null,isClosed:()=>closed,dispose,select,snapshot,refreshAction:()=>closed||pending?null:guard(client.noticeRefreshAction(tab),false),pageAction:()=>closed||pending?null:guard(client.noticePageAction(tab),false),readAction:id=>closed||pending?null:guard(client.noticeReadAction(tab,id),true)};
+ return {subscribe,renderState,readFeedback:()=>feedback?{...feedback}:null,pendingRead:()=>pending?{...pending}:null,isClosed:()=>closed,dispose,select,snapshot,refreshAction:()=>closed||pending?null:guard(client.noticeRefreshAction(tab),false),pageAction:()=>closed||pending?null:guard(client.noticePageAction(tab),false),readAction:id=>closed||pending?null:guard(client.noticeReadAction(tab,id),true)};
 };
