@@ -27,7 +27,18 @@ module.exports=function mountNoticeHost(host,session){
     note.textContent=receipt==='confirmed'?'服务端已确认退出当前会话':'未收到服务端退出确认';
    };
    if(typeof signOut==='function')host.append(exit);
-   detach=bind(panel,(state,controls)=>{paint(state,controls);if(panel.isClosed())exit.remove();});
+   const info=host.ownerDocument.createElement('div');
+   if(typeof session.accountState==='function'){
+    const show=host.ownerDocument.createElement('button'),summary=host.ownerDocument.createElement('p');
+    show.type='button';show.textContent='查看账号概览';summary.setAttribute('role','status');info.append(show,summary);host.append(info);
+    show.onclick=async()=>{
+     if(owners.get(host)!==unmount||panel.isClosed()||show.disabled)return;
+     show.disabled=true;summary.textContent='正在读取账号概览';let result;try{result=await session.accountState();}catch{}
+     if(owners.get(host)!==unmount||panel.isClosed())return;
+     show.disabled=false;summary.textContent=result?.status==='ready'?(result.plan==='pro'?'专业版':'免费版')+' · '+(result.quota.period==='month'?'本月':'今日')+'剩余 '+result.quota.remaining+' / '+result.quota.limit:'账号概览暂不可用';
+    };
+   }
+   detach=bind(panel,(state,controls)=>{paint(state,controls);if(panel.isClosed()){exit.remove();info.remove();}});
   }
   else host.textContent='请先登录';
  }catch(e){unmount();throw e;}
