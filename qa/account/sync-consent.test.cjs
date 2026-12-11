@@ -27,7 +27,11 @@ test('appearance store: withdrawal clears only own data, stale revision cannot r
  f.db.exec('CREATE TEMP TRIGGER skip_enable BEFORE INSERT ON rm_sync_consent BEGIN SELECT RAISE(IGNORE); END;');a.equal(h(req(f.A,'PUT')).status,503);a.equal(f.get(f.A).enabled,false);f.db.exec('DROP TRIGGER skip_enable');
  f.optIn(f.A);s.save(f.A,null,look);const before=s.get(f.A);
  for(const table of ['rm_sync_consent','rm_sync_appearance']){f.db.exec(`CREATE TEMP TRIGGER skip_remove BEFORE DELETE ON ${table} BEGIN SELECT RAISE(IGNORE); END;`);a.equal(h(req(f.A,'DELETE')).status,503);a.equal(f.get(f.A).enabled,true);a.deepEqual(s.get(f.A),before);a.deepEqual(s.get(f.B).value,look);f.db.exec('DROP TRIGGER skip_remove');}
- a.equal(h(req(f.A,'DELETE')).status,200);a.equal(f.db.prepare('SELECT count(*) AS n FROM rm_sync_appearance WHERE account_id=?').get('A').n,0);a.deepEqual(s.get(f.B).value,look);});
+ a.equal(h(req(f.A,'DELETE')).status,200);a.equal(f.db.prepare('SELECT count(*) AS n FROM rm_sync_appearance WHERE account_id=?').get('A').n,0);a.deepEqual(s.get(f.B).value,look);
+ // Model a legacy leftover without consent, in the isolated DB only.
+ f.db.prepare('INSERT INTO rm_sync_appearance VALUES(?,?,?)').run('A',before.revision,JSON.stringify(look));const orphan=()=>f.db.prepare('SELECT revision FROM rm_sync_appearance WHERE account_id=?').get('A');
+ a.equal(f.get(f.A).enabled,false);a.equal(h(req(f.A,'PUT')).status,503);a.equal(f.get(f.A).enabled,false);a.equal(orphan().revision,before.revision);a.equal(s.get(f.A).status,'denied');
+ a.equal(h(req(f.A,'DELETE')).status,200);a.equal(orphan(),undefined);a.equal(h(req(f.A,'PUT')).status,200);a.equal(s.get(f.A).value,null);a.deepEqual(s.get(f.B).value,look);});
 test('appearance store: refused payload, lost eligibility and expired token cannot write',t=>{const f=storeFx(t),s=f.store;f.optIn(f.A);a.equal(s.save(f.A,null,{...look,draft:'fixture'}).status,'invalid');f.db.exec("UPDATE rm_accounts SET can_sync=0 WHERE id='A'");a.equal(s.save(f.A,null,look).status,'denied');f.db.exec("UPDATE rm_accounts SET can_sync=1; UPDATE rm_sessions SET expires_at=10");a.equal(s.save(f.A,null,look).status,'denied');a.equal(f.db.prepare('SELECT COUNT(*) n FROM rm_sync_appearance').get().n,0);});
 const appearanceRoute=require('../../server/account/sync-appearance-route.cjs');
 function appearanceCall(handle,token,method,body){return handle({url:'/v1/account/sync-appearance',method,headers:{authorization:'Bearer '+token},body});}
