@@ -129,6 +129,12 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   const nextB=(await sessions.issue(proofB)).token;await page.evaluate(t=>show(t),nextB);a.equal(await page.evaluate(()=>client.logout()),'confirmed');await wait(localMessage);
   a.equal(service({method:'GET',url:base,headers:{authorization:'Bearer '+nextB}}).status,401);a.deepEqual(calls.slice(logoutStart),[['POST','/v1/account/logout',503],['POST','/v1/account/logout',204]]);
   console.log('PASS local sign-out clears notices without claiming revocation on an unconfirmed logout');
+  const first=(await sessions.issue(proofA)).token,second=(await sessions.issue(proofB)).token,at=calls.length;
+  await page.evaluate(t=>{show(t);const run=client.logout;const el=document.createElement('button');el.textContent='旧退出按钮';el.onclick=()=>{window.receipt=run();};document.body.append(el);},first);
+  await page.evaluate(t=>show(t),second);await click('旧退出按钮');a.equal(await page.evaluate(()=>receipt),'discarded');a.equal(await page.evaluate(()=>client.connected()),true);a.equal(calls.length,at);
+  const read=t=>service({method:'GET',url:base,headers:{authorization:'Bearer '+t}}).status;a.deepEqual([read(first),read(second)],[200,200]);
+  a.equal(await page.evaluate(()=>client.logout()),'confirmed');a.deepEqual([read(first),read(second)],[200,401]);a.deepEqual(calls.slice(at),[['POST','/v1/account/logout',204]]);
+  console.log('PASS stale logout callback sends nothing after account switch; current logout revokes only its session');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
