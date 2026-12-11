@@ -39,6 +39,17 @@ module.exports=function mountNoticeHost(host,session){
      if(result?.status==='ready')rights.textContent=result.account.status==='suspended'?'账号已暂停，无法生成':result.quota.remaining===0?'当前没有可用额度':result.capabilities.generate?'账号允许生成':'当前账号未开放生成权限';
     };
    }
+   if(typeof session.readSyncConsent==='function'){
+    if(!info.parentNode)host.append(info);
+    const check=host.ownerDocument.createElement('button'),status=host.ownerDocument.createElement('p');
+    check.type='button';check.textContent='查看外观同步状态';status.setAttribute('role','status');info.append(check,status);
+    check.onclick=async()=>{
+     if(owners.get(host)!==unmount||panel.isClosed()||check.disabled)return;
+     check.disabled=true;status.textContent='正在查询外观同步状态';let receipt;try{receipt=await session.readSyncConsent();}catch{}
+     if(owners.get(host)!==unmount||panel.isClosed())return;
+     check.disabled=false;status.textContent=receipt?.status==='ready'&&typeof receipt.enabled==='boolean'?(receipt.enabled?'当前已启用外观同步':'当前未启用外观同步'):'暂时无法查询外观同步状态';
+    };
+   }
    detach=bind(panel,(state,controls)=>{paint(state,controls);if(panel.isClosed()){exit.remove();info.remove();}});
   }
   else host.textContent='请先登录';
