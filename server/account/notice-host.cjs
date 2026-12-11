@@ -17,7 +17,13 @@ module.exports=function mountNoticeHost(host,session){
    const view=host.ownerDocument.createElement('div');host.append(view);
    const signOut=session.logout, paint=renderDOM(view);
    const exit=host.ownerDocument.createElement('button');exit.type='button';exit.dataset.control='logout';exit.textContent='退出当前账号';
-   exit.onclick=()=>{if(owners.get(host)!==unmount||panel.isClosed()||exit.disabled)return;exit.disabled=true;void signOut();};
+   exit.onclick=async()=>{
+    if(owners.get(host)!==unmount||panel.isClosed()||exit.disabled)return;
+    exit.disabled=true;let receipt;try{receipt=await signOut();}catch{receipt='unconfirmed';}
+    if(owners.get(host)!==unmount||!panel.isClosed()||(receipt!=='confirmed'&&receipt!=='unconfirmed'))return;
+    const note=host.ownerDocument.createElement('p');note.setAttribute('role','status');
+    note.textContent=receipt==='confirmed'?'服务端已确认退出当前会话':'未收到服务端退出确认';host.append(note);
+   };
    if(typeof signOut==='function')host.append(exit);
    detach=bind(panel,(state,controls)=>{paint(state,controls);if(panel.isClosed())exit.remove();});
   }
