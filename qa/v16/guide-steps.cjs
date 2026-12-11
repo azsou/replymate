@@ -2,13 +2,16 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 (async () => {
-  const dir = path.resolve(process.argv[2]);
+  const dir = require('node:fs').realpathSync(path.resolve(process.argv[2]));
   const ctx = await require('playwright').chromium.launchPersistentContext('', {channel:'chromium', offline:true, args:[`--disable-extensions-except=${dir}`, `--load-extension=${dir}`]});
   try {
-    const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
+    const manifest = JSON.parse(require('node:fs').readFileSync(path.join(dir,'manifest.json'),'utf8'));
+    assert.ok(!manifest.key,'expected keyless unpacked extension');
+    const id = require('node:crypto').createHash('sha256').update(dir).digest('hex').slice(0,32).replace(/[0-9a-f]/g,c=>String.fromCharCode(97+parseInt(c,16)));
     const page = await ctx.newPage(); const requests = [];
     ctx.on('request', r => {if (/^https?:/.test(r.url())) requests.push(r.url());});
-    await page.goto(new URL('/panel.html',sw.url()).href);
+    await page.goto(`chrome-extension://${id}/panel.html`);
+    assert.equal(await page.evaluate(()=>chrome.runtime.id),id);
     const click = id => page.locator('#'+id).click();
     const focus = () => page.evaluate(() => document.activeElement.id);
     const storage = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));

@@ -1,0 +1,12 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict'),preview=require('../../server/account/sync-appearance.cjs');
+const base={version:1,mode:'system',density:'standard',accent:'violet'};
+test('appearance: every supported combination gives an independent canonical preview',()=>{for(const mode of ['system','light','dark'])for(const density of ['compact','standard','relaxed'])for(const accent of ['violet','teal','blue','amber','rose']){const input=Object.freeze({accent,version:1,density,mode}),out=preview(input);a.equal(JSON.stringify(out),JSON.stringify({version:1,mode,density,accent}));a.notEqual(out,input);}});
+test('appearance: extra fields reject the entire preview, not just the extra value',()=>{for(const k of ['history','favorites','draft','apiKey','accountId','image','__proto__'])a.equal(preview({...base,[k]:'synthetic'}),null);});
+test('appearance: partial, future, nested and invalid JSON values produce no preview',()=>{for(const x of [null,[],false,'dark',{...base,version:2},{...base,accent:'custom'},{...base,mode:{value:'dark'}},{...base,density:null}, {mode:'dark',density:'standard',accent:'teal'}])a.equal(preview(x),null);});
+const readLocal=require('../../server/account/sync-local-appearance.cjs');
+function storage(rows){const calls=[];return {calls,getItem(k){calls.push(k);return Object.hasOwn(rows,k)?rows[k]:null;},setItem(){throw Error('write not allowed')},key(){throw Error('enumeration not allowed')}};}
+const keys=['theme','density','accent'].map(x=>'replymate.dev.sidebar.'+x);
+test('local appearance: absent settings use sidebar defaults; only three named reads',()=>{const s=storage({'unrelated.private.fixture':'do not read'});a.deepEqual(readLocal(s),base);a.deepEqual(s.calls,keys);});
+test('local appearance: maps sidebar records, including size and color, to canonical preview',()=>{const s=storage(Object.fromEntries(keys.map((k,i)=>[k,JSON.stringify([{version:1,mode:'dark'},{version:1,size:'compact'},{version:1,color:'rose'}][i])])));a.deepEqual(readLocal(s),{version:1,mode:'dark',density:'compact',accent:'rose'});a.deepEqual(s.calls,keys);});
+test('local appearance: future, damaged, unexpected or unreadable records block the whole preview',()=>{for(const value of ['{','null','{"version":2,"mode":"light"}','{"version":1,"mode":"other"}','{"version":1,"mode":"dark","extra":true}']){const s=storage({[keys[0]]:value});a.equal(readLocal(s),null);}a.equal(readLocal({getItem(){throw Error('unavailable')}}),null);});
