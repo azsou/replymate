@@ -193,6 +193,12 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await preview.click();await page.evaluate(()=>prefs.accent='blue');await click('确认保存外观');await wait('本机外观已变更，请重新预览');a.deepEqual(ownersOf('rm_sync_appearance'),[]);
   await preview.click();await wait('将保存：深色、紧凑、蓝色；服务端：暂无副本');await click('确认保存外观');await wait('已保存外观副本');a.deepEqual(ownersOf('rm_sync_appearance'),['B']);a.deepEqual(JSON.parse(db.prepare('SELECT payload FROM rm_sync_appearance').get().payload),{version:1,mode:'dark',density:'compact',accent:'blue'});a.deepEqual(calls.slice(saveAt),['GET','GET','GET','PUT'].map(m=>[m,'/v1/account/sync-appearance',200]));
   console.log('PASS reviewed local appearance saves once after a fresh preview; cancellation and changed settings never write');
+  await page.evaluate(t=>{window.applied=0;window.prefs={version:1,mode:'light',density:'standard',accent:'rose'};window.client=modules['./session-client.cjs'](fixtureTransport,{readLocal:()=>({...prefs}),replaceIfCurrent:(before,next)=>{if(Object.keys(before).some(k=>prefs[k]!==before[k]))return false;window.prefs={...next};applied++;return true;}});show(t);},bSync);await check.click();await wait('当前已启用外观同步');const atRestore=calls.length;const restore=page.getByRole('button',{name:'预览恢复账号外观',exact:true});a.equal(await restore.count(),1);
+  await restore.click();await wait('本机：浅色、标准、玫瑰色；将恢复为：深色、紧凑、蓝色');await click('取消恢复');a.equal(await page.evaluate(()=>applied),0);
+  await restore.click();await page.evaluate(()=>prefs.accent='amber');await click('确认恢复到本机');await wait('本机外观已变更，请重新预览');a.equal(await page.evaluate(()=>prefs.accent),'amber');
+  await restore.click();db.prepare('UPDATE rm_sync_appearance SET revision=? WHERE account_id=?').run(require('node:crypto').randomUUID(),'B');await click('确认恢复到本机');await wait('服务端副本已变更，请重新预览');a.equal(await page.evaluate(()=>applied),0);
+  await restore.click();await click('确认恢复到本机');await wait('已恢复本机外观');a.deepEqual(await page.evaluate(()=>[applied,prefs]),[1,{version:1,mode:'dark',density:'compact',accent:'blue'}]);a.deepEqual(calls.slice(atRestore),Array.from({length:7},()=>['GET','/v1/account/sync-appearance',200]));
+  console.log('PASS reviewed restore reads only; cancellation and either changed side leave local appearance alone');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();reader?.close();db.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
