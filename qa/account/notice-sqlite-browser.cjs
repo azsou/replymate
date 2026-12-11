@@ -135,6 +135,12 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   const read=t=>service({method:'GET',url:base,headers:{authorization:'Bearer '+t}}).status;a.deepEqual([read(first),read(second)],[200,200]);
   a.equal(await page.evaluate(()=>client.logout()),'confirmed');a.deepEqual([read(first),read(second)],[200,401]);a.deepEqual(calls.slice(at),[['POST','/v1/account/logout',204]]);
   console.log('PASS stale logout callback sends nothing after account switch; current logout revokes only its session');
+  const third=(await sessions.issue(proofA)).token,fourth=(await sessions.issue(proofB)).token,startUI=calls.length;
+  const exit=page.getByRole('button',{name:'退出当前账号',exact:true});await page.evaluate(t=>show(t),third);a.equal(await exit.count(),1);
+  await page.evaluate(()=>{window.savedExit=document.querySelector('[data-control=logout]');});await page.evaluate(t=>show(t),fourth);await page.evaluate(()=>savedExit.click());
+  await exit.focus();a.equal(calls.length,startUI);a.deepEqual([read(third),read(fourth)],[200,200]);await page.keyboard.press('Enter');await wait(localMessage);await page.waitForFunction(()=>!document.querySelector('[data-control=logout]'));
+  await page.waitForTimeout(0);a.deepEqual(calls.slice(startUI),[['POST','/v1/account/logout',204]]);a.deepEqual([read(third),read(fourth)],[200,401]);
+  console.log('PASS mounted sign-out button ignores detached clicks and signs out only current session on Enter');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();db.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

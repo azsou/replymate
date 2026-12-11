@@ -13,7 +13,14 @@ module.exports=function mountNoticeHost(host,session){
  owners.set(host,unmount);
  try{
   host.replaceChildren();const panel=session.openNoticePanel();
-  if(panel)detach=bind(panel,renderDOM(host));
+  if(panel){
+   const view=host.ownerDocument.createElement('div');host.append(view);
+   const signOut=session.logout, paint=renderDOM(view);
+   const exit=host.ownerDocument.createElement('button');exit.type='button';exit.dataset.control='logout';exit.textContent='退出当前账号';
+   exit.onclick=()=>{if(owners.get(host)!==unmount||panel.isClosed()||exit.disabled)return;exit.disabled=true;void signOut();};
+   if(typeof signOut==='function')host.append(exit);
+   detach=bind(panel,(state,controls)=>{paint(state,controls);if(panel.isClosed())exit.remove();});
+  }
   else host.textContent='请先登录';
  }catch(e){unmount();throw e;}
  return unmount;
