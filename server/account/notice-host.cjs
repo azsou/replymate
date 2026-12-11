@@ -43,11 +43,26 @@ module.exports=function mountNoticeHost(host,session){
     if(!info.parentNode)host.append(info);
     const check=host.ownerDocument.createElement('button'),status=host.ownerDocument.createElement('p');
     check.type='button';check.textContent='查看外观同步状态';status.setAttribute('role','status');info.append(check,status);
+    const choices=host.ownerDocument.createElement('div');info.append(choices);
+    const active=()=>owners.get(host)===unmount&&!panel.isClosed();
+    const button=(label,handler)=>{const el=host.ownerDocument.createElement('button');el.type='button';el.textContent=label;choices.append(el);el.onclick=()=>{if(active()&&choices.contains(el)&&!check.disabled)handler();};return el;};
+    function offer(){
+     choices.replaceChildren();if(typeof session.optInToSync!=='function')return;
+     button('启用外观同步授权',()=>{
+      choices.replaceChildren();status.textContent='仅开启当前账号的外观同步授权，本次不会上传设置';
+      button('取消授权操作',()=>{status.textContent='当前未启用外观同步';offer();choices.firstChild?.focus();}).focus();
+      button('确认启用授权',async()=>{
+       choices.replaceChildren();check.disabled=true;status.textContent='正在提交授权';let result;try{result=await session.optInToSync();}catch{}
+       if(!active())return;check.disabled=false;status.textContent=result?.status==='ready'&&result.enabled===true?'当前已启用外观同步':result?.status==='ineligible'?'当前账号不支持外观同步':'未确认授权结果，请重新查询';check.focus();
+      });
+     });
+    }
     check.onclick=async()=>{
      if(owners.get(host)!==unmount||panel.isClosed()||check.disabled)return;
-     check.disabled=true;status.textContent='正在查询外观同步状态';let receipt;try{receipt=await session.readSyncConsent();}catch{}
+     choices.replaceChildren();check.disabled=true;status.textContent='正在查询外观同步状态';let receipt;try{receipt=await session.readSyncConsent();}catch{}
      if(owners.get(host)!==unmount||panel.isClosed())return;
      check.disabled=false;status.textContent=receipt?.status==='ready'&&typeof receipt.enabled==='boolean'?(receipt.enabled?'当前已启用外观同步':'当前未启用外观同步'):'暂时无法查询外观同步状态';
+     if(receipt?.status==='ready'&&receipt.enabled===false)offer();
     };
    }
    detach=bind(panel,(state,controls)=>{paint(state,controls);if(panel.isClosed()){exit.remove();info.remove();}});

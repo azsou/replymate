@@ -166,6 +166,10 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   db.prepare('INSERT INTO rm_sync_consent VALUES(?)').run('B');await check.click();await wait('当前已启用外观同步');refuseNext='GET';await check.click();await wait('暂时无法查询外观同步状态');a.equal(await page.getByText('当前已启用外观同步',{exact:true}).count(),0);
   await page.evaluate(t=>show(t),access);a.equal(await page.getByText('暂时无法查询外观同步状态',{exact:true}).count(),0);await check.click();await wait('当前未启用外观同步');a.deepEqual(calls.slice(beforeConsent),[200,200,503,200].map(status=>['GET','/v1/account/sync-consent',status]));a.deepEqual(db.prepare('SELECT account_id FROM rm_sync_consent').all().map(x=>x.account_id),['B']);
   console.log('PASS explicit read-only appearance sync status isolates accounts and never treats failure as off');
+  db.prepare('DELETE FROM rm_sync_consent WHERE account_id=?').run('B');await page.evaluate(t=>show(t),bSync);const atConsent=calls.length;const enable=page.getByRole('button',{name:'启用外观同步授权',exact:true});a.equal(await enable.count(),0);await check.click();await wait('当前未启用外观同步');a.equal(await enable.count(),1);
+  await enable.click();await click('取消授权操作');a.equal(calls.length,atConsent+1);a.equal(db.prepare('SELECT count(*) AS n FROM rm_sync_consent').get().n,0);
+  await enable.click();await click('确认启用授权');await wait('当前已启用外观同步');a.equal(await enable.count(),0);a.deepEqual(calls.slice(atConsent),[['GET','/v1/account/sync-consent',200],['PUT','/v1/account/sync-consent',200]]);a.deepEqual(db.prepare('SELECT account_id FROM rm_sync_consent').all().map(x=>x.account_id),['B']);
+  console.log('PASS appearance sync opt-in is reviewed, cancelable and writes consent once without uploading settings');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();reader?.close();db.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
