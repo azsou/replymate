@@ -11,7 +11,7 @@ function create(db,{now=Date.now}={}){
  function run(token,write,expected,input){if(typeof token!=='string'||token.length!==68||!/^rm1_[a-f0-9]{64}$/.test(token))return {status:'denied'};
  db.exec(write?'BEGIN IMMEDIATE':'BEGIN');try{const ms=now();const account=Number.isSafeInteger(ms)&&ms>=0&&subject.get(createHash('sha256').update(token).digest('hex'),ms);let result={status:'denied'};
  if(account){const r=row.get(account.id);if(!write){const value=r?preview(JSON.parse(r.payload)):null;if(r&&!value)throw Error('invalid stored appearance');result={status:'ok',revision:r?.revision??null,value};}
- else {const value=preview(input);if(!value)result={status:'invalid'};else if(expected!==(r?.revision??null))result={status:'conflict'};else{const revision=randomUUID();put.run(account.id,revision,JSON.stringify(value));result={status:'ok',revision};}}}
+ else {const value=preview(input);if(!value)result={status:'invalid'};else if(expected!==(r?.revision??null))result={status:'conflict'};else{const revision=randomUUID();const payload=JSON.stringify(value);put.run(account.id,revision,payload);const saved=row.get(account.id);if(saved?.revision!==revision||saved.payload!==payload)throw Error('appearance save not confirmed');result={status:'ok',revision};}}}
  db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}
  return {get:token=>run(token,false),save:(token,expected,value)=>run(token,true,expected,value)};
 }module.exports={schema,create};
