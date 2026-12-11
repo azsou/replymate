@@ -19,10 +19,12 @@ module.exports=function mountNoticeHost(host,session){
    const exit=host.ownerDocument.createElement('button');exit.type='button';exit.dataset.control='logout';exit.textContent='退出当前账号';
    exit.onclick=async()=>{
     if(owners.get(host)!==unmount||panel.isClosed()||exit.disabled)return;
+    const hadFocus=host.ownerDocument.activeElement===exit;
+    const note=host.ownerDocument.createElement('p');note.setAttribute('role','status');note.tabIndex=-1;
+    note.textContent='正在等待服务端确认退出';host.append(note);if(hadFocus)note.focus();
     exit.disabled=true;let receipt;try{receipt=await signOut();}catch{receipt='unconfirmed';}
-    if(owners.get(host)!==unmount||!panel.isClosed()||(receipt!=='confirmed'&&receipt!=='unconfirmed'))return;
-    const note=host.ownerDocument.createElement('p');note.setAttribute('role','status');
-    note.textContent=receipt==='confirmed'?'服务端已确认退出当前会话':'未收到服务端退出确认';host.append(note);
+    if(owners.get(host)!==unmount||!panel.isClosed()||(receipt!=='confirmed'&&receipt!=='unconfirmed')){note.remove();return;}
+    note.textContent=receipt==='confirmed'?'服务端已确认退出当前会话':'未收到服务端退出确认';
    };
    if(typeof signOut==='function')host.append(exit);
    detach=bind(panel,(state,controls)=>{paint(state,controls);if(panel.isClosed())exit.remove();});
