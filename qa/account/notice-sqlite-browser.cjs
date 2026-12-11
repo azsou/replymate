@@ -155,6 +155,12 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   db.prepare('UPDATE rm_accounts SET quota_used=? WHERE id=?').run(3,'A');a.equal(await page.getByText('免费版 · 今日剩余 4 / 5',{exact:true}).count(),1);await overview.click();await wait('免费版 · 今日剩余 2 / 5');
   clock+=11;await overview.click();await wait('登录已失效，请重新登录');a.equal(await overview.count(),0);a.equal(await page.getByText('免费版 · 今日剩余 2 / 5',{exact:true}).count(),0);a.deepEqual(calls.slice(atOverview),[200,200,401].map(status=>['GET','/v1/account/state',status]));
   console.log('PASS account overview reads session-scoped SQLite plan and quota, refreshes explicitly and clears on expiry');
+  const access=(await sessions.issue(proofA)).token;await page.evaluate(t=>show(t),access);const beforeRights=calls.length;
+  for(const [status,allow,used,label] of [['active',1,3,'账号允许生成'],['active',0,3,'当前账号未开放生成权限'],['active',1,5,'当前没有可用额度'],['suspended',1,3,'账号已暂停，无法生成']]){
+   db.prepare('UPDATE rm_accounts SET status=?,can_generate=?,quota_used=? WHERE id=?').run(status,allow,used,'A');await overview.click();await wait('免费版 · 今日剩余 '+(5-used)+' / 5');a.equal(await page.getByText(label,{exact:true}).count(),1);
+  }
+  refuseNext='GET';await overview.click();await wait('账号概览暂不可用');a.equal(await page.getByText('账号已暂停，无法生成',{exact:true}).count(),0);a.deepEqual(calls.slice(beforeRights),[200,200,200,200,503].map(status=>['GET','/v1/account/state',status]));
+  console.log('PASS overview separates account permission from balance, exhaustion and suspension without dispatch');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();reader?.close();db.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

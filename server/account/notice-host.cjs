@@ -30,12 +30,13 @@ module.exports=function mountNoticeHost(host,session){
    const info=host.ownerDocument.createElement('div');
    if(typeof session.accountState==='function'){
     const show=host.ownerDocument.createElement('button'),summary=host.ownerDocument.createElement('p');
-    show.type='button';show.textContent='查看账号概览';summary.setAttribute('role','status');info.append(show,summary);host.append(info);
+    show.type='button';show.textContent='查看账号概览';summary.setAttribute('role','status');const rights=host.ownerDocument.createElement('p');info.append(show,summary,rights);host.append(info);
     show.onclick=async()=>{
      if(owners.get(host)!==unmount||panel.isClosed()||show.disabled)return;
-     show.disabled=true;summary.textContent='正在读取账号概览';let result;try{result=await session.accountState();}catch{}
+     show.disabled=true;rights.textContent='';summary.textContent='正在读取账号概览';let result;try{result=await session.accountState();}catch{}
      if(owners.get(host)!==unmount||panel.isClosed())return;
      show.disabled=false;summary.textContent=result?.status==='ready'?(result.plan==='pro'?'专业版':'免费版')+' · '+(result.quota.period==='month'?'本月':'今日')+'剩余 '+result.quota.remaining+' / '+result.quota.limit:'账号概览暂不可用';
+     if(result?.status==='ready')rights.textContent=result.account.status==='suspended'?'账号已暂停，无法生成':result.quota.remaining===0?'当前没有可用额度':result.capabilities.generate?'账号允许生成':'当前账号未开放生成权限';
     };
    }
    detach=bind(panel,(state,controls)=>{paint(state,controls);if(panel.isClosed()){exit.remove();info.remove();}});
