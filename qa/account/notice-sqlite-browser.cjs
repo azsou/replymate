@@ -170,6 +170,11 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await enable.click();await click('取消授权操作');a.equal(calls.length,atConsent+1);a.equal(db.prepare('SELECT count(*) AS n FROM rm_sync_consent').get().n,0);
   await enable.click();await click('确认启用授权');await wait('当前已启用外观同步');a.equal(await enable.count(),0);a.deepEqual(calls.slice(atConsent),[['GET','/v1/account/sync-consent',200],['PUT','/v1/account/sync-consent',200]]);a.deepEqual(db.prepare('SELECT account_id FROM rm_sync_consent').all().map(x=>x.account_id),['B']);
   console.log('PASS appearance sync opt-in is reviewed, cancelable and writes consent once without uploading settings');
+  db.exec(account('sync-appearance-store').schema);db.prepare('INSERT INTO rm_sync_consent VALUES(?)').run('A');const seedCopy=db.prepare('INSERT INTO rm_sync_appearance VALUES(?,?,?)');for(const id of ['A','B'])seedCopy.run(id,'fixture-'+id,'{}');
+  const revoke=page.getByRole('button',{name:'撤回外观同步授权',exact:true}),ownersOf=table=>db.prepare('SELECT account_id FROM '+table+' ORDER BY account_id').all().map(r=>r.account_id),beforeRevoke=calls.length;
+  a.equal(await revoke.count(),1);await revoke.click();await wait('撤回会删除当前账号在服务端保存的外观副本，不更改本机设置');await click('取消授权操作');a.equal(calls.length,beforeRevoke);a.deepEqual(ownersOf('rm_sync_appearance'),['A','B']);
+  await revoke.click();await click('确认撤回授权');await wait('当前未启用外观同步');a.deepEqual(calls.slice(beforeRevoke),[['DELETE','/v1/account/sync-consent',200]]);a.deepEqual(ownersOf('rm_sync_consent'),['A']);a.deepEqual(ownersOf('rm_sync_appearance'),['A']);
+  console.log('PASS reviewed withdrawal removes only the current account consent and stored appearance copy');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();reader?.close();db.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

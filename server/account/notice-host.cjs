@@ -46,14 +46,17 @@ module.exports=function mountNoticeHost(host,session){
     const choices=host.ownerDocument.createElement('div');info.append(choices);
     const active=()=>owners.get(host)===unmount&&!panel.isClosed();
     const button=(label,handler)=>{const el=host.ownerDocument.createElement('button');el.type='button';el.textContent=label;choices.append(el);el.onclick=()=>{if(active()&&choices.contains(el)&&!check.disabled)handler();};return el;};
-    function offer(){
-     choices.replaceChildren();if(typeof session.optInToSync!=='function')return;
-     button('启用外观同步授权',()=>{
-      choices.replaceChildren();status.textContent='仅开启当前账号的外观同步授权，本次不会上传设置';
-      button('取消授权操作',()=>{status.textContent='当前未启用外观同步';offer();choices.firstChild?.focus();}).focus();
-      button('确认启用授权',async()=>{
-       choices.replaceChildren();check.disabled=true;status.textContent='正在提交授权';let result;try{result=await session.optInToSync();}catch{}
-       if(!active())return;check.disabled=false;status.textContent=result?.status==='ready'&&result.enabled===true?'当前已启用外观同步':result?.status==='ineligible'?'当前账号不支持外观同步':'未确认授权结果，请重新查询';check.focus();
+    const stateLabel=enabled=>enabled?'当前已启用外观同步':'当前未启用外观同步';
+    function offer(enabled){
+     choices.replaceChildren();const method=enabled?'withdrawSyncConsent':'optInToSync';if(typeof session[method]!=='function')return;
+     button(enabled?'撤回外观同步授权':'启用外观同步授权',()=>{
+      choices.replaceChildren();status.textContent=enabled?'撤回会删除当前账号在服务端保存的外观副本，不更改本机设置':'仅开启当前账号的外观同步授权，本次不会上传设置';
+      button('取消授权操作',()=>{status.textContent=stateLabel(enabled);offer(enabled);choices.firstChild?.focus();}).focus();
+      button(enabled?'确认撤回授权':'确认启用授权',async()=>{
+       choices.replaceChildren();check.disabled=true;status.textContent='正在提交授权操作';let result;try{result=await session[method]();}catch{}
+       if(!active())return;check.disabled=false;
+       if(result?.status==='ready'&&result.enabled===!enabled){status.textContent=stateLabel(!enabled);offer(!enabled);}
+       else status.textContent=result?.status==='ineligible'?'当前账号不支持外观同步':'未确认授权结果，请重新查询';check.focus();
       });
      });
     }
@@ -62,7 +65,7 @@ module.exports=function mountNoticeHost(host,session){
      choices.replaceChildren();check.disabled=true;status.textContent='正在查询外观同步状态';let receipt;try{receipt=await session.readSyncConsent();}catch{}
      if(owners.get(host)!==unmount||panel.isClosed())return;
      check.disabled=false;status.textContent=receipt?.status==='ready'&&typeof receipt.enabled==='boolean'?(receipt.enabled?'当前已启用外观同步':'当前未启用外观同步'):'暂时无法查询外观同步状态';
-     if(receipt?.status==='ready'&&receipt.enabled===false)offer();
+     if(receipt?.status==='ready'&&typeof receipt.enabled==='boolean')offer(receipt.enabled);
     };
    }
    detach=bind(panel,(state,controls)=>{paint(state,controls);if(panel.isClosed()){exit.remove();info.remove();}});
