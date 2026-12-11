@@ -97,7 +97,7 @@ module.exports=function mountNoticeHost(host,session){
       status.textContent='本机：'+describe(r.local)+'；将恢复为：'+describe(r.remote);
       listChanges(r.local,r.remote);
       cancelControl('取消恢复',()=>{session.cancelAppearance();status.textContent=stateLabel(true);offer(true,'预览恢复账号外观');});
-      button('确认恢复到本机',async()=>{choices.replaceChildren();check.disabled=true;status.textContent='正在核对外观副本';let result;try{result=await r.confirm();}catch{}if(!active())return;check.disabled=false;status.textContent=result?.status==='applied'?'已恢复本机外观':result?.status==='local_changed'?'本机外观已变更，请重新预览':result?.status==='remote_changed'?'服务端副本已变更，请重新预览':'未确认恢复结果，请重新预览';offer(true);});
+      button('确认恢复到本机',async()=>{choices.replaceChildren();check.disabled=true;status.textContent='正在核对外观副本';let result;try{result=await r.confirm();}catch{}if(!active())return;check.disabled=false;status.textContent=result?.status==='applied'?'已恢复本机外观':result?.status==='unavailable'?'未能核对账号副本，本机外观未更改':result?.status==='local_changed'?'本机外观已变更，请重新预览':result?.status==='remote_changed'?'服务端副本已变更，请重新预览':'未确认恢复结果，请重新预览';offer(true);});
      });
      if(!enabled)addChoice(false,'启用外观同步授权');
      addChoice(true,enabled?'撤回外观同步授权':'清除可能保留的外观授权和副本');
