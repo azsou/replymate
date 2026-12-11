@@ -62,6 +62,7 @@ module.exports=function mountNoticeHost(host,session){
        choices.replaceChildren();check.disabled=true;status.textContent='正在提交授权操作';let result;try{result=await session[method]();}catch{}
        if(!active())return;check.disabled=false;
        if(result?.status==='ready'&&result.enabled===!withdraw){if(withdraw)cleanupNote.textContent='';status.textContent=stateLabel(!withdraw);offer(!withdraw);}
+       else if(!withdraw&&result?.status==='cleanup_required'){status.textContent='账号仍保留旧外观副本，清理后才能重新启用同步';offer(false,'清除可能保留的外观授权和副本');return;}
        else {status.textContent=result?.status==='ineligible'?'当前账号不支持外观同步':'未确认授权结果，请重新查询';if(withdraw)cleanupNote.textContent='上次撤回未获确认；同步未启用不代表服务端副本已删除';}check.focus();
       });
      });

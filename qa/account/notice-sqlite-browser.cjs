@@ -235,6 +235,12 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await click('确认保存外观');a.equal(await page.getByText('服务端未接受保存，请重新查询外观同步状态',{exact:true}).count(),1);a.equal(await preview.count(),0);a.deepEqual(ownersOf('rm_sync_appearance'),[]);a.equal(await check.evaluate(el=>el===document.activeElement),true);
   await check.click();await wait('当前未启用外观同步');a.equal(await preview.count(),0);a.deepEqual(calls.slice(atWithdrawal),[['GET',path,200],['PUT',path,403],['GET','/v1/account/sync-consent',200]]);
   console.log('PASS revoked appearance access reports rejected save, clears stale controls and requires explicit status read');
+  // Model one pre-existing orphan, not a new client operation.
+  db.exec('PRAGMA foreign_keys=OFF');try{seedCopy.run('B',current.body.revision,JSON.stringify(peerValue));}finally{db.exec('PRAGMA foreign_keys=ON');}
+  const atOrphan=calls.length,consentPath='/v1/account/sync-consent';await click('启用外观同步授权');await click('确认启用授权');const blockedMsg='账号仍保留旧外观副本，清理后才能重新启用同步';a.equal(await page.getByText(blockedMsg,{exact:true}).count(),1);a.deepEqual(ownersOf('rm_sync_appearance'),['B']);
+  await cleanup.click();await click('取消授权操作');a.deepEqual(ownersOf('rm_sync_appearance'),['B']);a.equal(calls.length,atOrphan+1);await cleanup.click();await click('确认撤回授权');await wait('当前未启用外观同步');a.deepEqual(ownersOf('rm_sync_appearance'),[]);
+  await click('启用外观同步授权');await click('确认启用授权');await wait('当前已启用外观同步');a.deepEqual(calls.slice(atOrphan),[['PUT',consentPath,409],['DELETE',consentPath,200],['PUT',consentPath,200]]);a.deepEqual(ownersOf('rm_sync_appearance'),[]);
+  console.log('PASS explicit cleanup required conflict is actionable in the panel without automatic deletion or re-enable');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();reader?.close();db.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

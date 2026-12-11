@@ -60,6 +60,7 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   try{res=await consentRequest(method);}catch{}finally{if(id===epoch)consentBusy=false;}
   if(id!==epoch)return {status:'discarded'};
   if(res?.status===401){disconnect('auth_required');return {status:'sign_in'};}
+  if(method==='PUT'&&res?.status===409&&res.body?.error==='PRIOR_COPY_REQUIRES_CLEANUP')return {status:'cleanup_required'};
   if(res?.status===403&&res.body?.error==='SYNC_INELIGIBLE')return {status:'ineligible'};
   const enabled=res?.body?.enabled;
   if(res?.status===200&&res.body?.version===1&&typeof enabled==='boolean'&&(method==='GET'||enabled===(method==='PUT')))return {status:'ready',enabled};
