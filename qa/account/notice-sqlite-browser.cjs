@@ -183,6 +183,10 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   console.log('PASS cancel and Escape restore original cleanup control and preserve consent without requests');
   await cleanup.click();await click('确认撤回授权');await wait('当前未启用外观同步');a.deepEqual(ownersOf('rm_sync_consent'),[]);a.deepEqual(ownersOf('rm_sync_appearance'),[]);a.deepEqual(calls.slice(startCleanup),[['GET','/v1/account/sync-consent',200],['DELETE','/v1/account/sync-consent',200]]);
   console.log('PASS suspended account can review and remove retained consent without re-enabling sync');
+  db.prepare('INSERT INTO rm_sync_consent VALUES(?)').run('A');seedCopy.run('A','fixture-retained','{}');const beforeLostCleanup=calls.length;
+  await cleanup.click();refuseNext='DELETE';await click('确认撤回授权');await wait('未确认授权结果，请重新查询');await check.click();await wait('当前未启用外观同步');const warning=page.getByText('上次撤回未获确认；同步未启用不代表服务端副本已删除',{exact:true});a.equal(await warning.count(),1);a.deepEqual(ownersOf('rm_sync_appearance'),['A']);
+  await cleanup.click();await click('取消授权操作');a.equal(await warning.count(),1);await cleanup.click();await click('确认撤回授权');await wait('当前未启用外观同步');a.equal(await warning.count(),0);a.deepEqual(ownersOf('rm_sync_appearance'),[]);a.deepEqual(calls.slice(beforeLostCleanup),[['DELETE','/v1/account/sync-consent',503],['GET','/v1/account/sync-consent',200],['DELETE','/v1/account/sync-consent',200]]);
+  console.log('PASS effective-off read does not claim an unconfirmed withdrawal deleted the stored copy');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();reader?.close();db.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

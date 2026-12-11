@@ -43,7 +43,7 @@ module.exports=function mountNoticeHost(host,session){
     if(!info.parentNode)host.append(info);
     const check=host.ownerDocument.createElement('button'),status=host.ownerDocument.createElement('p');
     check.type='button';check.textContent='查看外观同步状态';status.setAttribute('role','status');info.append(check,status);
-    const choices=host.ownerDocument.createElement('div');info.append(choices);
+    const choices=host.ownerDocument.createElement('div'),cleanupNote=host.ownerDocument.createElement('p');cleanupNote.setAttribute('role','status');info.append(cleanupNote,choices);
     const active=()=>owners.get(host)===unmount&&!panel.isClosed();
     const button=(label,handler)=>{const el=host.ownerDocument.createElement('button');el.type='button';el.textContent=label;choices.append(el);el.onclick=()=>{if(active()&&choices.contains(el)&&!check.disabled)handler();};return el;};
     const stateLabel=enabled=>enabled?'当前已启用外观同步':'当前未启用外观同步';
@@ -58,8 +58,8 @@ module.exports=function mountNoticeHost(host,session){
       button(withdraw?'确认撤回授权':'确认启用授权',async()=>{
        choices.replaceChildren();check.disabled=true;status.textContent='正在提交授权操作';let result;try{result=await session[method]();}catch{}
        if(!active())return;check.disabled=false;
-       if(result?.status==='ready'&&result.enabled===!withdraw){status.textContent=stateLabel(!withdraw);offer(!withdraw);}
-       else status.textContent=result?.status==='ineligible'?'当前账号不支持外观同步':'未确认授权结果，请重新查询';check.focus();
+       if(result?.status==='ready'&&result.enabled===!withdraw){if(withdraw)cleanupNote.textContent='';status.textContent=stateLabel(!withdraw);offer(!withdraw);}
+       else {status.textContent=result?.status==='ineligible'?'当前账号不支持外观同步':'未确认授权结果，请重新查询';if(withdraw)cleanupNote.textContent='上次撤回未获确认；同步未启用不代表服务端副本已删除';}check.focus();
       });
      });
      if(focusLabel===label)opener.focus();
