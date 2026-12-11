@@ -11,7 +11,7 @@ const makeNotices=require('./notice-client.cjs');
 // One owner of connection changes. Expose reads and explicit actions, not the child connect methods.
 module.exports=function sessionClient(send,local=null,generationAdapters=null){
  if(typeof send!=='function')throw TypeError('transport required');
- if(local!==null&&(typeof local.readLocal!=='function'||typeof local.replaceIfCurrent!=='function'))throw TypeError('local appearance adapter required');
+ if(local!==null&&(typeof local.readLocal!=='function'||(local.replaceIfCurrent!==undefined&&typeof local.replaceIfCurrent!=='function')))throw TypeError('local appearance adapter required');
  // In-process only; absent by default. No remote generation route or stored tokens.
  const generation=generationAdapters===null?null:require('./reviewed-generation.cjs').reviewSession(generationAdapters);
  const logout=makeLogout(send);let restore=null, review=null, epoch=0, read=null, sequence=0, consentRequest=null, consentBusy=false;
@@ -28,7 +28,7 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   generation?.connect(token);
   const id=epoch;
   const appearance=async(method,body)=>{const reply=await send({method,url:'/v1/account/sync-appearance',headers:{authorization:'Bearer '+token},...(body===undefined?{}:{body})});if(id===epoch&&reply?.status===401)disconnect('auth_required');return reply;};
-  if(local)restore=makeRestore({readRemote:()=>appearance('GET'),readLocal:()=>local.readLocal(),replaceIfCurrent:(old,next)=>local.replaceIfCurrent(old,next)});
+  if(typeof local?.replaceIfCurrent==='function')restore=makeRestore({readRemote:()=>appearance('GET'),readLocal:()=>local.readLocal(),replaceIfCurrent:(old,next)=>local.replaceIfCurrent(old,next)});
   review=makeReview({read:()=>appearance('GET'),save:body=>appearance('PUT',body)});
   consentRequest=method=>send({method,url:'/v1/account/sync-consent',headers:{authorization:'Bearer '+token}});
   read=()=>send({method:'GET',url:'/v1/account/state',headers:{authorization:'Bearer '+token}});return true;}
@@ -129,5 +129,5 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
    return tab==='unread'?notices.markUnreadVisible(id):notices.markVisible(id);
   }});
  }
- return {hasLocalAppearance:()=>local!==null,noticeRefreshAction:tab=>noticePageAction(tab,true),openNoticePanel,noticeReadAction,noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect:()=>disconnect(),get logout(){const owner=epoch;return ()=>owner===epoch?signOut():Promise.resolve('discarded');},connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
+ return {hasLocalAppearance:()=>local!==null,canRestoreLocalAppearance:()=>restore!==null,noticeRefreshAction:tab=>noticePageAction(tab,true),openNoticePanel,noticeReadAction,noticePageAction,noticeCenter,previewGeneration,cancelGeneration:()=>generation?.cancel(),previewLocalSave,previewRestore,previewAppearance,cancelAppearance,readSyncConsent:()=>consent('GET'),optInToSync:()=>consent('PUT'),withdrawSyncConsent:()=>consent('DELETE'),accountState,connect,disconnect:()=>disconnect(),get logout(){const owner=epoch;return ()=>owner===epoch?signOut():Promise.resolve('discarded');},connected:logout.connected,unreadPageStatus:()=>describeUnreadPage(notices.unreadSnapshot()),unreadSnapshot:notices.unreadSnapshot,refreshUnread:notices.refreshUnread,moreUnread:notices.moreUnread,snapshot:notices.snapshot,refresh:notices.refresh,more:notices.more,markUnreadVisible:notices.markUnreadVisible,markVisible:notices.markVisible,unreadCount:notices.unreadCount};
 };

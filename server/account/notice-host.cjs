@@ -80,7 +80,9 @@ module.exports=function mountNoticeHost(host,session){
       cancelControl('取消保存',()=>{session.cancelAppearance();status.textContent=stateLabel(true);offer(true,'预览保存本机外观');});
       button('确认保存外观',async()=>{choices.replaceChildren();check.disabled=true;status.textContent='正在保存外观';let result;try{result=await r.confirm();}catch{}if(!active())return;check.disabled=false;status.textContent=result?.status==='saved'?'已保存外观副本':result?.status==='invalid_local'?'本机外观格式无效，未保存':result?.status==='local_changed'?'本机外观已变更，请重新预览':result?.status==='conflict'?'服务端副本已变更，请重新预览':'未确认保存结果，请重新预览';offer(true);});
      });
-     if(canUseLocal&&typeof session.previewRestore==='function')open('预览恢复账号外观',async()=>{
+     const canRestore=canUseLocal&&session.canRestoreLocalAppearance?.()===true;
+     if(canUseLocal&&!canRestore){const reason=host.ownerDocument.createElement('p');reason.textContent='当前面板只能读取本机外观，不能恢复到本机';choices.append(reason);}
+     if(canRestore&&typeof session.previewRestore==='function')open('预览恢复账号外观',async()=>{
       choices.replaceChildren();check.disabled=true;status.textContent='正在读取外观副本';let r;try{r=await session.previewRestore();}catch{}
       if(!active())return;check.disabled=false;if(r?.status!=='review'){status.textContent=r?.status==='empty'?'暂无可恢复的外观副本':r?.status==='invalid_local'?'本机外观格式无效，无法预览':'无法预览恢复，请重新查询';offer(true);return;}
       if(alreadyMatches(r))return;
