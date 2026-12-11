@@ -14,6 +14,7 @@ module.exports = function consentRoute(consent) {
       const r = req.method === 'GET' ? consent.get(token) : req.method === 'PUT' ? consent.optIn(token) : consent.withdraw(token);
       if (r.status === 'denied') return reply(401, {error:'AUTH_INVALID'});
       if (r.status === 'ineligible') return reply(403, {error:'SYNC_INELIGIBLE'});
+      if (req.method === 'PUT' && r.status === 'cleanup_required') return reply(409, {error:'PRIOR_COPY_REQUIRES_CLEANUP'});
       if (r.status === 'ok' && typeof r.enabled === 'boolean') return reply(200, {version:1, enabled:r.enabled});
     } catch {}
     return reply(503, {error:'CONSENT_UNAVAILABLE'});
