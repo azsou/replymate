@@ -199,6 +199,13 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await restore.click();db.prepare('UPDATE rm_sync_appearance SET revision=? WHERE account_id=?').run(require('node:crypto').randomUUID(),'B');await click('确认恢复到本机');await wait('服务端副本已变更，请重新预览');a.equal(await page.evaluate(()=>applied),0);
   await restore.click();await click('确认恢复到本机');await wait('已恢复本机外观');a.deepEqual(await page.evaluate(()=>[applied,prefs]),[1,{version:1,mode:'dark',density:'compact',accent:'blue'}]);a.deepEqual(calls.slice(atRestore),Array.from({length:7},()=>['GET','/v1/account/sync-appearance',200]));
   console.log('PASS reviewed restore reads only; cancellation and either changed side leave local appearance alone');
+  const atEscape=calls.length;
+  for(const [opener,confirm,cancel] of [[preview,'确认保存外观','取消保存'],[restore,'确认恢复到本机','取消恢复']]){
+   for(const key of ['Escape','click']){await opener.click();const ok=page.getByRole('button',{name:confirm,exact:true});await ok.focus();const old=await ok.elementHandle();if(key==='Escape')await page.keyboard.press(key);else await click(cancel);
+    a.equal(await ok.count(),0);a.equal(await opener.evaluate(el=>document.activeElement===el),true);await old.evaluate(el=>el.click());await old.dispose();}
+  }
+  a.deepEqual(calls.slice(atEscape),Array.from({length:4},()=>['GET','/v1/account/sync-appearance',200]));a.equal(await page.evaluate(()=>applied),1);
+  console.log('PASS Escape and cancel discard both appearance reviews and return focus without additional reads or writes');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();reader?.close();db.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
