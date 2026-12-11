@@ -21,7 +21,8 @@ module.exports=function restore({readRemote,readLocal,replaceIfCurrent}){
    if(reply?.status!==200)return {status:'unavailable'};
    const current=snapshot(reply.body?.value);
    if(reply.body?.revision!==rev||!current||current.mode!==remote.mode||current.density!==remote.density||current.accent!==remote.accent)return {status:'remote_changed'};
-   try{const ok=replaceIfCurrent(before,remote);return {status:ok===true?'applied':ok===false?'local_changed':'unconfirmed'};}catch{return {status:'unconfirmed'};}
+   try{const ok=replaceIfCurrent(before,{...remote});if(ok!==true)return {status:ok===false?'local_changed':'unconfirmed'};
+    const observed=snapshot(readLocal());return {status:observed&&['mode','density','accent'].every(k=>observed[k]===remote[k])?'applied':'unconfirmed'};}catch{return {status:'unconfirmed'};}
   },
   cancel(){++serial;pending=null;}, dispose(){closed=true;++serial;pending=null;}
  };
