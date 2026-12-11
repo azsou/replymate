@@ -175,6 +175,10 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   a.equal(await revoke.count(),1);await revoke.click();await wait('撤回会删除当前账号在服务端保存的外观副本，不更改本机设置');await click('取消授权操作');a.equal(calls.length,beforeRevoke);a.deepEqual(ownersOf('rm_sync_appearance'),['A','B']);
   await revoke.click();await click('确认撤回授权');await wait('当前未启用外观同步');a.deepEqual(calls.slice(beforeRevoke),[['DELETE','/v1/account/sync-consent',200]]);a.deepEqual(ownersOf('rm_sync_consent'),['A']);a.deepEqual(ownersOf('rm_sync_appearance'),['A']);
   console.log('PASS reviewed withdrawal removes only the current account consent and stored appearance copy');
+  const cleanup=page.getByRole('button',{name:'清除可能保留的外观授权和副本',exact:true});await page.evaluate(t=>show(t),access);const startCleanup=calls.length;await check.click();await wait('当前未启用外观同步');a.equal(await cleanup.count(),1);
+  await cleanup.click();await wait('撤回会删除当前账号在服务端保存的外观副本，不更改本机设置');await click('取消授权操作');await wait('当前未启用外观同步');a.deepEqual(ownersOf('rm_sync_appearance'),['A']);a.equal(calls.length,startCleanup+1);
+  await cleanup.click();await click('确认撤回授权');await wait('当前未启用外观同步');a.deepEqual(ownersOf('rm_sync_consent'),[]);a.deepEqual(ownersOf('rm_sync_appearance'),[]);a.deepEqual(calls.slice(startCleanup),[['GET','/v1/account/sync-consent',200],['DELETE','/v1/account/sync-consent',200]]);
+  console.log('PASS suspended account can review and remove retained consent without re-enabling sync');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();reader?.close();db.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

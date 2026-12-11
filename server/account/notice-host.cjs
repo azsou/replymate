@@ -48,17 +48,21 @@ module.exports=function mountNoticeHost(host,session){
     const button=(label,handler)=>{const el=host.ownerDocument.createElement('button');el.type='button';el.textContent=label;choices.append(el);el.onclick=()=>{if(active()&&choices.contains(el)&&!check.disabled)handler();};return el;};
     const stateLabel=enabled=>enabled?'当前已启用外观同步':'当前未启用外观同步';
     function offer(enabled){
-     choices.replaceChildren();const method=enabled?'withdrawSyncConsent':'optInToSync';if(typeof session[method]!=='function')return;
-     button(enabled?'撤回外观同步授权':'启用外观同步授权',()=>{
-      choices.replaceChildren();status.textContent=enabled?'撤回会删除当前账号在服务端保存的外观副本，不更改本机设置':'仅开启当前账号的外观同步授权，本次不会上传设置';
+     choices.replaceChildren();
+     const addChoice=(withdraw,label)=>{const method=withdraw?'withdrawSyncConsent':'optInToSync';if(typeof session[method]!=='function')return;
+     button(label,()=>{
+      choices.replaceChildren();status.textContent=withdraw?'撤回会删除当前账号在服务端保存的外观副本，不更改本机设置':'仅开启当前账号的外观同步授权，本次不会上传设置';
       button('取消授权操作',()=>{status.textContent=stateLabel(enabled);offer(enabled);choices.firstChild?.focus();}).focus();
-      button(enabled?'确认撤回授权':'确认启用授权',async()=>{
+      button(withdraw?'确认撤回授权':'确认启用授权',async()=>{
        choices.replaceChildren();check.disabled=true;status.textContent='正在提交授权操作';let result;try{result=await session[method]();}catch{}
        if(!active())return;check.disabled=false;
-       if(result?.status==='ready'&&result.enabled===!enabled){status.textContent=stateLabel(!enabled);offer(!enabled);}
+       if(result?.status==='ready'&&result.enabled===!withdraw){status.textContent=stateLabel(!withdraw);offer(!withdraw);}
        else status.textContent=result?.status==='ineligible'?'当前账号不支持外观同步':'未确认授权结果，请重新查询';check.focus();
       });
      });
+     };
+     if(!enabled)addChoice(false,'启用外观同步授权');
+     addChoice(true,enabled?'撤回外观同步授权':'清除可能保留的外观授权和副本');
     }
     check.onclick=async()=>{
      if(owners.get(host)!==unmount||panel.isClosed()||check.disabled)return;
