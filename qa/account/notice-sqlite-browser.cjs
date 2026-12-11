@@ -229,6 +229,10 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   const changeRows=page.getByRole('list',{name:'本次外观变更',exact:true}).getByRole('listitem');await preview.click();a.deepEqual(await changeRows.allTextContents(),['主题：深色 → 浅色','强调色：青色 → 蓝色']);await click('取消保存');a.deepEqual(other('GET').body.value,peerValue);
   await preview.click();await click('确认保存外观');await wait('已保存外观副本');a.deepEqual(other('GET').body.value,{version:1,mode:'light',density:'relaxed',accent:'blue'});a.deepEqual(calls.slice(atConflict),[['GET',path,200],['PUT',path,409],['GET',path,200],['GET',path,200],['PUT',path,200]]);
   console.log('PASS peer save survives stale browser confirmation; refreshed diff and separate approval required to replace it');
+  const atWithdrawal=calls.length;await page.evaluate(()=>localStorage.setItem('replymate.dev.sidebar.accent',JSON.stringify({version:1,color:'amber'})));await preview.click();await wait('将保存：浅色、宽松、琥珀色；服务端：浅色、宽松、蓝色');a.equal(readConsent({method:'DELETE',url:'/v1/account/sync-consent',headers:{authorization:'Bearer '+peer}}).status,200);
+  await click('确认保存外观');a.equal(await page.getByText('服务端未接受保存，请重新查询外观同步状态',{exact:true}).count(),1);a.equal(await preview.count(),0);a.deepEqual(ownersOf('rm_sync_appearance'),[]);a.equal(await check.evaluate(el=>el===document.activeElement),true);
+  await check.click();await wait('当前未启用外观同步');a.equal(await preview.count(),0);a.deepEqual(calls.slice(atWithdrawal),[['GET',path,200],['PUT',path,403],['GET','/v1/account/sync-consent',200]]);
+  console.log('PASS revoked appearance access reports rejected save, clears stale controls and requires explicit status read');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();reader?.close();db.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

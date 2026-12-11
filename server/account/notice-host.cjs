@@ -86,7 +86,7 @@ module.exports=function mountNoticeHost(host,session){
       status.textContent='将保存：'+describe(r.local)+'；服务端：'+(r.remote?describe(r.remote):'暂无副本');
       listChanges(r.remote,r.local);
       cancelControl('取消保存',()=>{session.cancelAppearance();status.textContent=stateLabel(true);offer(true,'预览保存本机外观');});
-      button('确认保存外观',async()=>{choices.replaceChildren();check.disabled=true;status.textContent='正在保存外观';let result;try{result=await r.confirm();}catch{}if(!active())return;check.disabled=false;status.textContent=result?.status==='saved'?'已保存外观副本':result?.status==='invalid_local'?'本机外观格式无效，未保存':result?.status==='local_changed'?'本机外观已变更，请重新预览':result?.status==='conflict'?'服务端副本已变更，请重新预览':'未确认保存结果，请重新预览';offer(true);});
+      button('确认保存外观',async()=>{choices.replaceChildren();check.disabled=true;status.textContent='正在保存外观';let result;try{result=await r.confirm();}catch{}if(!active())return;check.disabled=false;if(result?.status==='unavailable'){status.textContent='服务端未接受保存，请重新查询外观同步状态';check.focus();return;}status.textContent=result?.status==='saved'?'已保存外观副本':result?.status==='invalid_local'?'本机外观格式无效，未保存':result?.status==='local_changed'?'本机外观已变更，请重新预览':result?.status==='conflict'?'服务端副本已变更，请重新预览':'未确认保存结果，请重新预览';offer(true);});
      });
      const canRestore=canUseLocal&&session.canRestoreLocalAppearance?.()===true;
      if(canUseLocal&&!canRestore){const reason=host.ownerDocument.createElement('p');reason.textContent='当前面板只能读取本机外观，不能恢复到本机';choices.append(reason);}
