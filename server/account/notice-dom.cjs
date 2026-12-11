@@ -12,7 +12,7 @@ module.exports=function noticeDOM(host){
   button(nav,'refresh',needsCheck?'刷新核对':'刷新',s.canRefresh,()=>k.refresh());
   if(s.state==='loading_more'){const busy=button(nav,'more','正在加载更早通知',true,()=>{});busy.setAttribute('aria-disabled','true');}
   else if(s.pageAction==='more'||s.pageAction==='retry_more')button(nav,'more',s.pageAction==='more'?'加载更早通知':'重试加载',true,()=>k.page());
-  node(frag,'p',s.message).setAttribute('role','status');const list=node(frag,'ul');
+  node(frag,'p',s.message).setAttribute('role','status');const list=node(frag,'ul');list.setAttribute('aria-label',s.tab==='unread'?'未读账号通知':'全部账号通知');list.setAttribute('aria-busy',String(['loading','refreshing','loading_more'].includes(s.state)));
   let firstNew=null;const items=new Map();
   for(const r of s.rows){const li=node(list,'li');li.tabIndex=-1;li.dataset.control='row:'+r.id;items.set(li.dataset.control,li);if(!firstNew&&!priorIds.has(r.id))firstNew=li;node(li,'span',r.title);const uncertain=needsCheck&&s.feedback.id===r.id;const status=r.pending?'正在标记':uncertain?'待核对（上次读取：'+r.label+'）':r.label;node(li,'span',status);if(!r.read)button(li,'mark:'+r.id,'标为已读',r.canMarkRead&&!(needsCheck&&s.feedback.id===r.id),()=>k.mark(r.id)).setAttribute('aria-description',r.title+'，'+status);}
   if(s.feedback)node(frag,'p',s.feedback.message).setAttribute('role','status');host.replaceChildren(frag);
