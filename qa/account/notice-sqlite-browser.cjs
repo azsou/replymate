@@ -221,6 +221,14 @@ const account=n=>require('../../server/account/'+n+'.cjs');
   await check.click();await wait('当前已启用外观同步');await wait('当前面板只能读取本机外观，不能恢复到本机');a.equal(await restore.count(),0);a.equal(await page.evaluate(async()=>(await client.previewRestore()).status),'unavailable');await preview.click();await wait('将保存：浅色、宽松、玫瑰色；服务端：浅色、宽松、琥珀色');a.deepEqual(await page.getByRole('list',{name:'本次外观变更',exact:true}).getByRole('listitem').allTextContents(),["强调色：琥珀色 → 玫瑰色"]);await click('确认保存外观');await wait('已保存外观副本');a.deepEqual(calls.slice(atReadOnly),[['GET','/v1/account/sync-consent',200],['GET','/v1/account/sync-appearance',200],['PUT','/v1/account/sync-appearance',200]]);a.equal(JSON.parse(db.prepare('SELECT payload FROM rm_sync_appearance WHERE account_id=?').get('B').payload).accent,'rose');
   console.log('PASS read-only browser appearance can save a reviewed account copy but cannot restore local settings');
   a.equal(await page.getByRole('list',{name:'本次外观变更',exact:true}).count(),0);console.log('PASS appearance review lists only changed fields in destination order for save and restore');
+  const path='/v1/account/sync-appearance',atConflict=calls.length,peer=(await sessions.issue(proofB)).token;
+  const other=(method,body)=>appearanceRoute({method,url:path,headers:{authorization:'Bearer '+peer},...(body?{body}:{})});
+  await page.evaluate(()=>localStorage.setItem('replymate.dev.sidebar.accent',JSON.stringify({version:1,color:'blue'})));await preview.click();await wait('将保存：浅色、宽松、蓝色；服务端：浅色、宽松、玫瑰色');
+  const current=other('GET');a.equal(current.status,200);const peerValue={...current.body.value,mode:'dark',accent:'teal'};const peerWrite=other('PUT',{revision:current.body.revision,value:peerValue});a.equal(peerWrite.status,200);
+  await click('确认保存外观');await wait('服务端副本已变更，请重新预览');a.deepEqual(other('GET').body,{revision:peerWrite.body.revision,value:peerValue});a.equal(await page.getByRole('button',{name:'确认保存外观',exact:true}).count(),0);
+  const changeRows=page.getByRole('list',{name:'本次外观变更',exact:true}).getByRole('listitem');await preview.click();a.deepEqual(await changeRows.allTextContents(),['主题：深色 → 浅色','强调色：青色 → 蓝色']);await click('取消保存');a.deepEqual(other('GET').body.value,peerValue);
+  await preview.click();await click('确认保存外观');await wait('已保存外观副本');a.deepEqual(other('GET').body.value,{version:1,mode:'light',density:'relaxed',accent:'blue'});a.deepEqual(calls.slice(atConflict),[['GET',path,200],['PUT',path,409],['GET',path,200],['GET',path,200],['PUT',path,200]]);
+  console.log('PASS peer save survives stale browser confirmation; refreshed diff and separate approval required to replace it');
   console.log('PASS notice browser session with SQLite pagination, scoped mark and expiry');
  }finally{if(browser)await browser.close();reader?.close();db.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
