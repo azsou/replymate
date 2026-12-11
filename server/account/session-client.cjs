@@ -32,7 +32,7 @@ module.exports=function sessionClient(send,local=null,generationAdapters=null){
   review=makeReview({read:()=>appearance('GET'),save:body=>appearance('PUT',body)});
   consentRequest=method=>send({method,url:'/v1/account/sync-consent',headers:{authorization:'Bearer '+token}});
   read=()=>send({method:'GET',url:'/v1/account/state',headers:{authorization:'Bearer '+token}});return true;}
- function signOut(){closePanel();generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();return logout.logout();}
+ function signOut(){closePanel('local_sign_out');generation?.disconnect();epoch++;restore?.dispose();restore=null;review?.dispose();review=null;read=null;consentRequest=null;consentBusy=false;notices.disconnect();return logout.logout();}
  async function accountState(){
   if(!read)return {status:'sign_in'};
   const id=epoch, serial=++sequence;let response;

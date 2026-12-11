@@ -5,7 +5,7 @@ module.exports=function noticePanel(client){
  const observers=new Set();
  function subscribe(fn){if(typeof fn!=='function')throw TypeError('observer required');if(!closed)observers.add(fn);return ()=>observers.delete(fn);}
  function publish(){for(const fn of [...observers])if(observers.has(fn)){try{fn(renderState());}catch{/* Observer failure must not alter the operation. */}}}
- function dispose(reason){if(!closed){if(reason==='auth_required')closedMessage='登录已失效，请重新登录';closed=true;revision++;pending=null;feedback=null;client=null;publish();observers.clear();}}
+ function dispose(reason){if(!closed){if(reason==='auth_required')closedMessage='登录已失效，请重新登录';else if(reason==='local_sign_out')closedMessage='本机已退出账号';closed=true;revision++;pending=null;feedback=null;client=null;publish();observers.clear();}}
  const snapshot=()=>closed?{tab,state:'closed',rows:[],next:null,message:closedMessage,action:null}:client.noticeCenter(tab);
  function select(next){
   if(next!=='all'&&next!=='unread')throw TypeError('expected all or unread');
