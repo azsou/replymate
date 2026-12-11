@@ -68,10 +68,12 @@ module.exports=function mountNoticeHost(host,session){
      };
       const labels={system:'跟随系统',light:'浅色',dark:'深色',compact:'紧凑',standard:'标准',relaxed:'宽松',violet:'紫色',teal:'青色',blue:'蓝色',amber:'琥珀色',rose:'玫瑰色'};
       const describe=v=>[v.mode,v.density,v.accent].map(key=>labels[key]).join('、');
+     const alreadyMatches=r=>{if(!r.remote||!['mode','density','accent'].every(k=>r.local[k]===r.remote[k]))return false;session.cancelAppearance();status.textContent='本机外观与账号副本一致，无需更改';offer(true);return true;};
      if(enabled&&typeof session.previewLocalSave==='function')open('预览保存本机外观',async()=>{
       choices.replaceChildren();check.disabled=true;status.textContent='正在读取外观副本';let r;try{r=await session.previewLocalSave();}catch{}
       if(!active())return;check.disabled=false;
       if(r?.status!=='review'){status.textContent='无法预览外观，请重新查询';return;}
+      if(alreadyMatches(r))return;
       status.textContent='将保存：'+describe(r.local)+'；服务端：'+(r.remote?describe(r.remote):'暂无副本');
       cancelControl('取消保存',()=>{session.cancelAppearance();status.textContent=stateLabel(true);offer(true,'预览保存本机外观');});
       button('确认保存外观',async()=>{choices.replaceChildren();check.disabled=true;status.textContent='正在保存外观';let result;try{result=await r.confirm();}catch{}if(!active())return;check.disabled=false;status.textContent=result?.status==='saved'?'已保存外观副本':result?.status==='local_changed'?'本机外观已变更，请重新预览':result?.status==='conflict'?'服务端副本已变更，请重新预览':'未确认保存结果，请重新预览';offer(true);});
@@ -79,6 +81,7 @@ module.exports=function mountNoticeHost(host,session){
      if(enabled&&typeof session.previewRestore==='function')open('预览恢复账号外观',async()=>{
       choices.replaceChildren();check.disabled=true;status.textContent='正在读取外观副本';let r;try{r=await session.previewRestore();}catch{}
       if(!active())return;check.disabled=false;if(r?.status!=='review'){status.textContent=r?.status==='empty'?'暂无可恢复的外观副本':'无法预览恢复，请重新查询';offer(true);return;}
+      if(alreadyMatches(r))return;
       status.textContent='本机：'+describe(r.local)+'；将恢复为：'+describe(r.remote);
       cancelControl('取消恢复',()=>{session.cancelAppearance();status.textContent=stateLabel(true);offer(true,'预览恢复账号外观');});
       button('确认恢复到本机',async()=>{choices.replaceChildren();check.disabled=true;status.textContent='正在核对外观副本';let result;try{result=await r.confirm();}catch{}if(!active())return;check.disabled=false;status.textContent=result?.status==='applied'?'已恢复本机外观':result?.status==='local_changed'?'本机外观已变更，请重新预览':result?.status==='remote_changed'?'服务端副本已变更，请重新预览':'未确认恢复结果，请重新预览';offer(true);});
